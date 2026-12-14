@@ -2,6 +2,7 @@
 #include <sdktools>
 #include <umbrella_store>
 #include <umbrella_store_module_utils>
+#include <umbrella_store_owed>
 #include <multicolors>
 
 #pragma semicolon 1
@@ -12,7 +13,7 @@ public Plugin myinfo =
     name = "[Umbrella Store] Crash",
     author = "Ayrton09",
     description = "Crash module for Umbrella Store",
-    version = "1.5.5",
+    version = "1.6.0",
     url = ""
 };
 
@@ -123,6 +124,7 @@ public void OnPluginStart()
 {
     LoadTranslations("common.phrases");
     LoadTranslations("umbrella_store_crash.phrases");
+    USM_Owed_Init("Crash");
 
     gCvarEnabled = CreateConVar("umbrella_store_crash_enabled", "1", "Enable Crash module.", FCVAR_NONE, true, 0.0, true, 1.0);
     gCvarMinBet = CreateConVar("umbrella_store_crash_min_bet", "100", "Minimum bet.", FCVAR_NONE, true, 1.0);
@@ -199,6 +201,14 @@ public void OnLibraryRemoved(const char[] name)
 public void OnCrashEnabledChanged(ConVar convar, const char[] oldValue, const char[] newValue)
 {
     RegisterWithStore();
+
+    // Disabling the module cancels a round that has not started yet. A running
+    // round plays out so its players can still cash out.
+    if (!gCvarEnabled.BoolValue && g_State == CrashState_Waiting)
+    {
+        RefundAllOpenBets(true);
+        ResetRoundState(false);
+    }
 }
 
 public void OnMapStart()
@@ -214,10 +224,16 @@ public void OnPluginEnd()
     }
     g_bRegistered = false;
 
+    // An admin unload is not the player's choice: every bet still in play,
+    // waiting or running, gets its stake back exactly once.
+    RefundAllOpenBets(false);
+
     KillTimerSafe(g_hWaitingTimer);
     KillTimerSafe(g_hRunTimer);
     KillTimerSafe(g_hRestartTimer);
     KillTimerSafe(g_hMenuRefreshTimer);
+
+    USM_Owed_Shutdown();
 }
 
 public void OnMapEnd()
@@ -257,22 +273,22 @@ public Action Cmd_Crash(int client, int args)
         return Plugin_Handled;
     }
 
-    if (!gCvarEnabled.BoolValue)
+    // A player with a bet in play can always reach the panel, cash out or cancel,
+    // even after the module or the whole store was disabled mid-round.
+    bool hasOpenBet = g_bHasBet[client] && !g_bCashedOut[client];
+    if (!hasOpenBet)
     {
-        CrashReply(client, "%T", "Crash Disabled", client);
-        return Plugin_Handled;
-    }
+        if (!IsCrashAvailable())
+        {
+            CrashReply(client, "%T", "Crash Disabled", client);
+            return Plugin_Handled;
+        }
 
-    if (!US_IsEnabled())
-    {
-        CrashReply(client, "%T", "Crash Disabled", client);
-        return Plugin_Handled;
-    }
-
-    if (!US_IsLoaded(client))
-    {
-        CrashReply(client, "%T", "Crash Store Not Loaded", client);
-        return Plugin_Handled;
+        if (!US_IsLoaded(client))
+        {
+            CrashReply(client, "%T", "Crash Store Not Loaded", client);
+            return Plugin_Handled;
+        }
     }
 
     if (args < 1)
@@ -945,10 +961,23 @@ void HandleAutoOption(int client)
     CrashReply(client, "%T", "Crash Auto Prompt", client);
 }
 
+bool IsCrashAvailable()
+{
+    return gCvarEnabled.BoolValue && LibraryExists("umbrella_store") && US_IsEnabled();
+}
+
 bool TryPlaceBet(int client, int amount, bool viaChat)
 {
     if (!AllowAction(client))
     {
+        return false;
+    }
+
+    // New bets need the module and the store enabled; the panel can still be
+    // open from before they were disabled.
+    if (!IsCrashAvailable())
+    {
+        CrashReply(client, "%T", "Crash Disabled", client);
         return false;
     }
 
@@ -1206,14 +1235,10 @@ void DoCashout(int client)
 
     if (!US_AddCredits(client, payout, false))
     {
-        LogError("[Umbrella Store] Crash failed to pay %d credits to client %d.", payout, client);
-        // Refund the original stake so a core failure never costs the player their bet.
-        if (!US_AddCredits(client, g_iBet[client], false))
-        {
-            LogError("[Umbrella Store] Crash failed to refund stake %d to client %d.", g_iBet[client], client);
-        }
-        CrashReply(client, "Store transaction failed.");
-        return;
+        // The cashout is final either way: the winnings are kept as a debt and
+        // paid as soon as the store accepts them. Leaving the bet open here
+        // would let the player cash out (or be refunded) a second time.
+        USM_Owe(client, payout, "cashout");
     }
     g_bCashedOut[client] = true;
     g_iLastPayout[client] = payout;
@@ -1239,10 +1264,9 @@ void RefundBet(int client, bool showMessage, bool cancelled)
     int refund = g_iBet[client];
     if (refund > 0)
     {
-        if (!US_AddCredits(client, refund, false))
+        if (!LibraryExists("umbrella_store") || !US_AddCredits(client, refund, false))
         {
-            LogError("[Umbrella Store] Crash failed to refund %d credits to client %d.", refund, client);
-            return;
+            USM_Owe(client, refund, "bet refund");
         }
     }
 

@@ -52,13 +52,13 @@
     }
     "Lootbox Not Enough"
     {
-        "es" "No tenés créditos suficientes (cuesta {LIGHTBLUE}%d{DEFAULT})."
-        "en" "You don't have enough credits (it costs {LIGHTBLUE}%d{DEFAULT})."
-        "ru" "У вас недостаточно кредитов (стоимость {LIGHTBLUE}%d{DEFAULT})."
-        "chi" "你的积分不足（需要 {LIGHTBLUE}%d{DEFAULT}）。"
-        "pt" "Você não tem créditos suficientes (custa {LIGHTBLUE}%d{DEFAULT})."
-        "fr" "Vous n'avez pas assez de crédits (coût : {LIGHTBLUE}%d{DEFAULT})."
-        "de" "Du hast nicht genug Credits (kostet {LIGHTBLUE}%d{DEFAULT})."
+        "es" "No tenés créditos suficientes (cuesta {lightblue}%d{default})."
+        "en" "You don't have enough credits (it costs {lightblue}%d{default})."
+        "ru" "У вас недостаточно кредитов (стоимость {lightblue}%d{default})."
+        "chi" "你的积分不足（需要 {lightblue}%d{default}）。"
+        "pt" "Você não tem créditos suficientes (custa {lightblue}%d{default})."
+        "fr" "Vous n'avez pas assez de crédits (coût : {lightblue}%d{default})."
+        "de" "Du hast nicht genug Credits (kostet {lightblue}%d{default})."
     }
     "Lootbox Transaction Failed"
     {
@@ -72,13 +72,13 @@
     }
     "Lootbox Reward"
     {
-        "es" "¡Abriste la caja y obtuviste {LIGHTBLUE}%s{DEFAULT}!"
-        "en" "You opened the box and got {LIGHTBLUE}%s{DEFAULT}!"
-        "ru" "Вы открыли ящик и получили {LIGHTBLUE}%s{DEFAULT}!"
-        "chi" "你打开箱子获得了 {LIGHTBLUE}%s{DEFAULT}！"
-        "pt" "Você abriu a caixa e ganhou {LIGHTBLUE}%s{DEFAULT}!"
-        "fr" "Vous avez ouvert le coffre et obtenu {LIGHTBLUE}%s{DEFAULT} !"
-        "de" "Du hast die Box geöffnet und {LIGHTBLUE}%s{DEFAULT} erhalten!"
+        "es" "¡Abriste la caja y obtuviste {lightblue}%s{default}!"
+        "en" "You opened the box and got {lightblue}%s{default}!"
+        "ru" "Вы открыли ящик и получили {lightblue}%s{default}!"
+        "chi" "你打开箱子获得了 {lightblue}%s{default}！"
+        "pt" "Você abriu a caixa e ganhou {lightblue}%s{default}!"
+        "fr" "Vous avez ouvert le coffre et obtenu {lightblue}%s{default} !"
+        "de" "Du hast die Box geöffnet und {lightblue}%s{default} erhalten!"
     }
     "Lootbox Won Credits"
     {
@@ -92,23 +92,23 @@
     }
     "Lootbox Won Item"
     {
-        "es" "el objeto {GREEN}%s{DEFAULT}"
-        "en" "the item {GREEN}%s{DEFAULT}"
-        "ru" "предмет {GREEN}%s{DEFAULT}"
-        "chi" "物品 {GREEN}%s{DEFAULT}"
-        "pt" "o item {GREEN}%s{DEFAULT}"
-        "fr" "l'objet {GREEN}%s{DEFAULT}"
-        "de" "den Gegenstand {GREEN}%s{DEFAULT}"
+        "es" "el objeto {green}%s{default}"
+        "en" "the item {green}%s{default}"
+        "ru" "предмет {green}%s{default}"
+        "chi" "物品 {green}%s{default}"
+        "pt" "o item {green}%s{default}"
+        "fr" "l'objet {green}%s{default}"
+        "de" "den Gegenstand {green}%s{default}"
     }
     "Lootbox Won Duplicate"
     {
-        "es" "%s (ya lo tenías) → {LIGHTBLUE}%d{DEFAULT} créditos"
-        "en" "%s (already owned) → {LIGHTBLUE}%d{DEFAULT} credits"
-        "ru" "%s (уже есть) → {LIGHTBLUE}%d{DEFAULT} кредитов"
-        "chi" "%s（已拥有）→ {LIGHTBLUE}%d{DEFAULT} 积分"
-        "pt" "%s (já possui) → {LIGHTBLUE}%d{DEFAULT} créditos"
-        "fr" "%s (déjà possédé) → {LIGHTBLUE}%d{DEFAULT} crédits"
-        "de" "%s (bereits vorhanden) → {LIGHTBLUE}%d{DEFAULT} Credits"
+        "es" "%s (ya lo tenías) → {lightblue}%d{default} créditos"
+        "en" "%s (already owned) → {lightblue}%d{default} credits"
+        "ru" "%s (уже есть) → {lightblue}%d{default} кредитов"
+        "chi" "%s（已拥有）→ {lightblue}%d{default} 积分"
+        "pt" "%s (já possui) → {lightblue}%d{default} créditos"
+        "fr" "%s (déjà possédé) → {lightblue}%d{default} crédits"
+        "de" "%s (bereits vorhanden) → {lightblue}%d{default} Credits"
     }
     "Lootbox Won Duplicate No Credits"
     {

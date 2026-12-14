@@ -266,6 +266,11 @@ void StoreCommonItemMetadata(KeyValues kv, StoreItem item)
         SetItemMetadataValue(item.id, "raw", item.metadata);
         ParseItemMetadataPairs(item.id, item.metadata);
     }
+
+    // Rental plans have their own key, read after "metadata" so it always wins:
+    // inside "metadata" the ';' between plans is read as the pair separator, so
+    // only a single plan can be written there.
+    StoreConfigStringMetadata(kv, item.id, "plans", "plans");
 }
 
 bool GetItemMetadataValue(const char[] itemId, const char[] key, char[] value, int maxlen)

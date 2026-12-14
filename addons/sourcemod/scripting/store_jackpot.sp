@@ -5,6 +5,7 @@
 #include <sdktools>
 #include <umbrella_store>
 #include <umbrella_store_module_utils>
+#include <umbrella_store_owed>
 #include <multicolors>
 
 #define JP_TAG " {green}[Umbrella Store]{default}"
@@ -38,13 +39,14 @@ public Plugin myinfo =
     name = "[Umbrella Store] Casino - Jackpot",
     author = "Ayrton09",
     description = "Bote multijugador para Umbrella Store",
-    version = "1.5.5",
+    version = "1.6.0",
     url = ""
 };
 
 public void OnPluginStart()
 {
     LoadTranslations("umbrella_store_jackpot.phrases");
+    USM_Owed_Init("Jackpot");
 
     RegConsoleCmd("sm_jackpot", Command_Jackpot);
     RegConsoleCmd("sm_jp", Command_Jackpot);
@@ -116,6 +118,8 @@ public void OnPluginEnd()
         US_Casino_Unregister(JP_CASINO_ID);
     }
     g_bRegistered = false;
+
+    USM_Owed_Shutdown();
 }
 
 public void OnClientPutInServer(int client)
@@ -136,10 +140,10 @@ public void OnClientDisconnect(int client)
         g_iContributors--;
         if (!US_AddCredits(client, refund, false))
         {
-            // Only possible if the player sits at the credit cap; the entry cannot
-            // be returned. Logged rather than failing silently. The pot invariant
-            // (g_iPot == sum of connected contributions) is preserved.
-            LogError("[Umbrella Store] Jackpot could not refund %d to disconnecting client %d (at credit cap).", refund, client);
+            // Kept as a debt by SteamID and paid when possible, even after the
+            // player reconnects. The pot invariant (g_iPot == sum of connected
+            // contributions) is preserved.
+            USM_Owe(client, refund, "disconnect refund");
         }
 
         if (g_iContributors <= 0)
@@ -284,9 +288,17 @@ void JoinJackpot(int client, int amount)
         return;
     }
 
-    if (maxEntry > 0 && g_iContribution[client] + amount > maxEntry)
+    if (maxEntry > 0 && g_iContribution[client] > maxEntry - amount)
     {
         JP_Print(client, "%t", "JP Max Entry", maxEntry);
+        return;
+    }
+
+    // With no per-player cap the pot itself must stay below the credit limit:
+    // past it the sum would wrap and the winner could never be paid in full.
+    if (g_iPot > JP_MAX_CREDITS - amount || g_iContribution[client] > JP_MAX_CREDITS - amount)
+    {
+        JP_Print(client, "%t", "JP Pot Limit");
         return;
     }
 
@@ -443,18 +455,16 @@ void RefundAll()
     {
         if (g_iContribution[client] > 0)
         {
-            if (USM_IsValidClient(client))
-            {
-                if (US_AddCredits(client, g_iContribution[client], false))
-                {
-                    JP_Print(client, "%t", "JP Refunded", g_iContribution[client]);
-                }
-                else
-                {
-                    LogError("[Umbrella Store] Jackpot could not refund %d to client %d (at credit cap).", g_iContribution[client], client);
-                }
-            }
+            int refund = g_iContribution[client];
             g_iContribution[client] = 0;
+            if (LibraryExists("umbrella_store") && US_AddCredits(client, refund, false))
+            {
+                JP_Print(client, "%t", "JP Refunded", refund);
+            }
+            else
+            {
+                USM_Owe(client, refund, "round refund");
+            }
         }
     }
 }

@@ -70,7 +70,10 @@ public any Native_US_AddCredits(Handle plugin, int numParams)
     int client = GetNativeCell(1);
     int amount = GetNativeCell(2);
     bool notify = (numParams >= 3) ? view_as<bool>(GetNativeCell(3)) : false;
-    if (!IsStoreEnabled() || client < 1 || client > MaxClients || !g_bIsLoaded[client] || amount <= 0)
+    // Granting credits is allowed while store_enabled is 0: modules use it to
+    // pay out or refund games that were already running when the store was
+    // disabled. New bets are refused through US_IsEnabled.
+    if (client < 1 || client > MaxClients || !g_bIsLoaded[client] || amount <= 0)
     {
         return false;
     }
@@ -101,7 +104,9 @@ public any Native_US_ApplyCreditDelta(Handle plugin, int numParams)
         strcopy(reason, sizeof(reason), "api_delta");
     }
 
-    if (!IsStoreEnabled() || client < 1 || client > MaxClients || !g_bIsLoaded[client] || delta == 0)
+    // Positive deltas settle existing obligations and stay allowed while the
+    // store is disabled, like US_AddCredits.
+    if ((!IsStoreEnabled() && delta < 0) || client < 1 || client > MaxClients || !g_bIsLoaded[client] || delta == 0)
     {
         return false;
     }
@@ -129,7 +134,7 @@ public any Native_US_ApplyCreditDeltas(Handle plugin, int numParams)
         strcopy(reasonB, sizeof(reasonB), "api_delta");
     }
 
-    if (!IsStoreEnabled() || (deltaA == 0 && deltaB == 0))
+    if ((!IsStoreEnabled() && (deltaA < 0 || deltaB < 0)) || (deltaA == 0 && deltaB == 0))
     {
         return false;
     }
@@ -594,6 +599,7 @@ public any Native_US_ApplyCreditDeltaWithQuery(Handle plugin, int numParams)
     int client = GetNativeCell(1);
     int delta = GetNativeCell(2);
     bool notify = (numParams >= 5) ? view_as<bool>(GetNativeCell(5)) : false;
+    int expectedAffected = (numParams >= 6) ? GetNativeCell(6) : -1;
 
     char reason[64], query[1024];
     GetNativeString(3, reason, sizeof(reason));
@@ -605,12 +611,12 @@ public any Native_US_ApplyCreditDeltaWithQuery(Handle plugin, int numParams)
         strcopy(reason, sizeof(reason), "api_delta_query");
     }
 
-    if (!IsStoreEnabled() || client < 1 || client > MaxClients || !g_bIsLoaded[client] || delta == 0 || query[0] == '\0')
+    if ((!IsStoreEnabled() && delta < 0) || client < 1 || client > MaxClients || !g_bIsLoaded[client] || delta == 0 || query[0] == '\0')
     {
         return false;
     }
 
-    return ApplyCreditDeltasAtomic(client, delta, reason, 0, 0, "", notify, query);
+    return ApplyCreditDeltasAtomic(client, delta, reason, 0, 0, "", notify, query, expectedAffected);
 }
 
 public any Native_US_RegisterStatKey(Handle plugin, int numParams)

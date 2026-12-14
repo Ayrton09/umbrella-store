@@ -5,6 +5,7 @@
 #include <sdktools>
 #include <umbrella_store>
 #include <umbrella_store_module_utils>
+#include <umbrella_store_owed>
 #include <multicolors>
 
 #define US_CHAT_TAG " {green}[Umbrella Store]{default}"
@@ -32,7 +33,7 @@ public Plugin myinfo =
     name = "[Umbrella Store] Casino - Roulette",
     author = "Ayrton09",
     description = "Roulette module for Umbrella Store",
-    version = "1.5.5",
+    version = "1.6.0",
     url = ""
 };
 
@@ -104,6 +105,7 @@ void RegisterRouletteQuests()
 public void OnPluginStart()
 {
     LoadTranslations("umbrella_store_roulette.phrases");
+    USM_Owed_Init("Roulette");
 
     RegConsoleCmd("sm_roulette", Command_Roulette);
     RegConsoleCmd("sm_ruleta", Command_Roulette);
@@ -194,6 +196,8 @@ public void OnPluginEnd()
         RefundPendingSpin(i);
         ResetClientState(i, true);
     }
+
+    USM_Owed_Shutdown();
 }
 
 public void OnMapEnd()
@@ -1003,14 +1007,8 @@ void ResolveSpinResult(int client)
 
         if (!US_AddCredits(client, payout, false))
         {
-            LogError("[Umbrella Store] Roulette failed to pay %d credits to client %d.", payout, client);
-            // Refund the original stake so a core failure never costs the player their bet.
-            if (!US_AddCredits(client, amount, false))
-            {
-                LogError("[Umbrella Store] Roulette failed to refund stake %d to client %d.", amount, client);
-            }
-            RoulettePrint(client, "%t", "Roulette Not Enough Credits");
-            return;
+            // The spin is already settled: keep the winnings as a debt.
+            USM_Owe(client, payout, "spin payout");
         }
         TrackRouletteResult(client, payout - amount, true);
         EmitConfiguredSoundClient(client, gCvarWinSound);
@@ -1047,12 +1045,6 @@ void RefundPendingSpin(int client)
         return;
     }
 
-    if (!LibraryExists("umbrella_store") || !US_IsLoaded(client))
-    {
-        LogError("[Umbrella Store] Roulette could not refund unresolved spin for client %d because the store was not available.", client);
-        return;
-    }
-
     int refund = g_iSpinBet[client];
 
     // Close the pending spin before crediting so this function is idempotent.
@@ -1061,9 +1053,9 @@ void RefundPendingSpin(int client)
     g_bSpinning[client] = false;
     g_iSpinBet[client] = 0;
 
-    if (!US_AddCredits(client, refund, false))
+    if (!LibraryExists("umbrella_store") || !US_AddCredits(client, refund, false))
     {
-        LogError("[Umbrella Store] Roulette failed to refund %d credits for unresolved spin on client %d.", refund, client);
+        USM_Owe(client, refund, "unresolved spin refund");
     }
 }
 

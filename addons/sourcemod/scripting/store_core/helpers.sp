@@ -45,6 +45,7 @@ void ResetClientData(int client, bool clearInventory)
     g_iCredits[client] = 0;
     g_bIsLoaded[client] = false;
     g_bIsLoading[client] = false;
+    g_bReloadAfterLoad[client] = false;
     g_bDetailFromInventory[client] = false;
     g_bDetailFromSearch[client] = false;
     g_szBrowseType[client][0] = '\0';
@@ -128,12 +129,52 @@ bool GetClientSteamIdSafe(int client, char[] steamid, int maxlen)
     return true;
 }
 
+// Any connected player whose data is loaded, in game or not: a player can
+// finish loading on OnClientAuthorized before OnClientPutInServer, and their
+// in-memory balance must still be kept in sync.
 int GetOnlineClientBySteamId(const char[] steamid)
 {
     char currentSteamId[32];
     for (int i = 1; i <= MaxClients; i++)
     {
-        if (!IsValidHumanClient(i) || !g_bIsLoaded[i])
+        if (!IsValidClientConnected(i) || !g_bIsLoaded[i])
+        {
+            continue;
+        }
+
+        if (GetClientSteamIdSafe(i, currentSteamId, sizeof(currentSteamId)) && StrEqual(currentSteamId, steamid))
+        {
+            return i;
+        }
+    }
+
+    return 0;
+}
+
+// floor(value * percent / 100) without the 32-bit overflow of multiplying first.
+int PercentOfCredits(int value, int percent)
+{
+    if (value <= 0 || percent <= 0)
+    {
+        return 0;
+    }
+
+    if (percent >= 100)
+    {
+        return value;
+    }
+
+    return (value / 100) * percent + ((value % 100) * percent) / 100;
+}
+
+// A connected player whose credits and inventory are still being loaded. Their
+// in-memory snapshot may predate a change committed by someone else.
+int GetLoadingClientBySteamId(const char[] steamid)
+{
+    char currentSteamId[32];
+    for (int i = 1; i <= MaxClients; i++)
+    {
+        if (!g_bIsLoading[i] || g_bIsLoaded[i] || !IsClientConnected(i) || IsFakeClient(i))
         {
             continue;
         }

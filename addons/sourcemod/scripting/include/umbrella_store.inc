@@ -3,7 +3,8 @@
 #endif
 #define _umbrella_store_included
 
-#define UMBRELLA_STORE_API_VERSION 7
+// 8: US_ApplyCreditDeltaWithQuery takes expectedAffected (sixth argument).
+#define UMBRELLA_STORE_API_VERSION 8
 
 /**
  * Legacy natives kept for backward compatibility.
@@ -62,7 +63,10 @@ native bool US_IsMySQL();
 native Handle US_GetDatabaseHandle();
 native bool US_DB_Escape(const char[] input, char[] output, int maxlen);
 native bool US_DB_EnsureTable(const char[] tableId, const char[] mysqlQuery, const char[] sqliteQuery);
-native bool US_ApplyCreditDeltaWithQuery(int client, int delta, const char[] reason, const char[] query, bool notify = false);
+// Applies a credit delta and runs `query` in the same transaction. With
+// expectedAffected >= 0 the whole operation (credits included) is rolled back
+// unless the query affects exactly that many rows; -1 accepts any count.
+native bool US_ApplyCreditDeltaWithQuery(int client, int delta, const char[] reason, const char[] query, bool notify = false, int expectedAffected = -1);
 
 /**
  * Initial stats/progression helpers.

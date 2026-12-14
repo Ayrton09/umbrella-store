@@ -5,6 +5,7 @@
 #include <sdktools>
 #include <umbrella_store>
 #include <umbrella_store_module_utils>
+#include <umbrella_store_owed>
 #include <multicolors>
 
 #define HL_TAG " {green}[Umbrella Store]{default}"
@@ -31,13 +32,14 @@ public Plugin myinfo =
     name = "[Umbrella Store] Casino - High or Low",
     author = "Ayrton09",
     description = "Mayor o menor contra la casa para Umbrella Store",
-    version = "1.5.5",
+    version = "1.6.0",
     url = ""
 };
 
 public void OnPluginStart()
 {
     LoadTranslations("umbrella_store_highlow.phrases");
+    USM_Owed_Init("HighLow");
 
     RegConsoleCmd("sm_highlow", Command_HighLow);
     RegConsoleCmd("sm_hilo", Command_HighLow);
@@ -95,6 +97,27 @@ public void OnPluginEnd()
         US_Casino_Unregister(HL_CASINO_ID);
     }
     g_bRegistered = false;
+
+    // An admin unload is not the player's choice: a hand whose stake was already
+    // taken is refunded once (a player who leaves mid-hand forfeits instead).
+    for (int client = 1; client <= MaxClients; client++)
+    {
+        if (!g_bStaked[client] || g_iPendingBet[client] <= 0)
+        {
+            continue;
+        }
+
+        int bet = g_iPendingBet[client];
+        g_bStaked[client] = false;
+        g_iPendingBet[client] = 0;
+        g_iBaseCard[client] = 0;
+        if (!LibraryExists("umbrella_store") || !US_AddCredits(client, bet, false))
+        {
+            USM_Owe(client, bet, "unload refund");
+        }
+    }
+
+    USM_Owed_Shutdown();
 }
 
 public void OnClientDisconnect(int client)
@@ -292,7 +315,10 @@ void ResolveHighLow(int client, bool guessHigher)
     if (!gCvarEnabled.BoolValue || !US_IsEnabled() || !US_IsLoaded(client))
     {
         // Game went away mid-hand: refund the committed stake.
-        US_AddCredits(client, bet, false);
+        if (!US_AddCredits(client, bet, false))
+        {
+            USM_Owe(client, bet, "disabled refund");
+        }
         HL_Print(client, "%t", "HL Disabled");
         return;
     }
@@ -306,9 +332,7 @@ void ResolveHighLow(int client, bool guessHigher)
         // Push: refund the stake.
         if (!US_AddCredits(client, bet, false))
         {
-            LogError("[Umbrella Store] HighLow failed to refund push %d to client %d.", bet, client);
-            HL_Print(client, "%t", "HL Transaction Failed");
-            return;
+            USM_Owe(client, bet, "push refund");
         }
         HL_Print(client, "%t", "HL Push", baseCard, nextCard);
         return;
@@ -321,12 +345,8 @@ void ResolveHighLow(int client, bool guessHigher)
         int payout = USM_SafePayout(bet, gCvarMultiplier.FloatValue);
         if (!US_AddCredits(client, payout, false))
         {
-            if (!US_AddCredits(client, bet, false))
-            {
-                LogError("[Umbrella Store] HighLow failed to refund stake %d to client %d.", bet, client);
-            }
-            HL_Print(client, "%t", "HL Transaction Failed");
-            return;
+            // The hand is already settled: keep the winnings as a debt.
+            USM_Owe(client, payout, "win payout");
         }
 
         US_AddStat(client, "highlow_wins", 1);

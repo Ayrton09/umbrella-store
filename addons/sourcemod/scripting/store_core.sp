@@ -20,8 +20,9 @@
 #define STORE_ITEMS_DIR          "configs/umbrella_store/items.d"
 #define STORE_QUESTS_CONFIG      "configs/umbrella_store/umbrella_store_quests.txt"
 #define STORE_LOG_PREFIX         "[Umbrella Store]"
-#define STORE_API_VERSION        7
+#define STORE_API_VERSION        8
 #define STORE_MAX_CREDITS        2000000000
+#define STORE_MAX_RENTAL_EXPIRY  2147400000
 #define STORE_SELL_PERCENT       50
 #define PREVIEW_LIFETIME         15.0
 #define PREVIEW_DISTANCE         100.0
@@ -189,6 +190,9 @@ int g_iPendingTableQueries = 0;
 int g_iCredits[MAXPLAYERS + 1] = {0, ...};
 bool g_bIsLoaded[MAXPLAYERS + 1] = {false, ...};
 bool g_bIsLoading[MAXPLAYERS + 1] = {false, ...};
+// Set when another transaction changed this player's row while their load was
+// in flight; the load is restarted so memory never keeps the stale snapshot.
+bool g_bReloadAfterLoad[MAXPLAYERS + 1] = {false, ...};
 bool g_bDetailFromInventory[MAXPLAYERS + 1] = {false, ...};
 bool g_bDetailFromSearch[MAXPLAYERS + 1] = {false, ...};
 int g_iPreviewEntity[MAXPLAYERS + 1] = {INVALID_ENT_REFERENCE, ...};
@@ -355,7 +359,7 @@ public Plugin myinfo =
     name = "[Umbrella Store] Core",
     author = "Ayrton09",
     description = "Core store module for Umbrella Store",
-    version = "1.5.5",
+    version = "1.6.0",
     url = ""
 };
 
@@ -546,7 +550,14 @@ public void OnClientDisconnect(int client)
     {
         SavePlayer(client);
     }
+}
 
+// The player's data is cleared only after every plugin has run its own
+// OnClientDisconnect. Modules that refund a pending stake there (jackpot, crash,
+// roulette, third-party plugins) may run after the core, and the refund needs
+// the player to still be loaded so it is applied and persisted.
+public void OnClientDisconnect_Post(int client)
+{
     ResetClientData(client, true);
 }
 

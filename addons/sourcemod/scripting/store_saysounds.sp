@@ -26,7 +26,7 @@ public Plugin myinfo =
     name = "[Umbrella Store] Say Sounds",
     author = "Ayrton09",
     description = "Chat-triggered sound item module for Umbrella Store",
-    version = "1.5.5",
+    version = "1.6.0",
     url = ""
 };
 

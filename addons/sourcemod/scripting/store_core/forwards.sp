@@ -149,7 +149,7 @@ void ForwardTradePost(int sender, int target, const char[] senderItemId, const c
     Call_Finish();
 }
 
-void ForwardCreditsChanged(int client, int delta, const char[] reason)
+void ForwardCreditsChanged(int client, int delta, const char[] reason, int newBalance)
 {
     if (g_hFwdCreditsChanged == null || client < 1 || client > MaxClients)
     {
@@ -159,7 +159,7 @@ void ForwardCreditsChanged(int client, int delta, const char[] reason)
     Call_StartForward(g_hFwdCreditsChanged);
     Call_PushCell(client);
     Call_PushCell(delta);
-    Call_PushCell(g_iCredits[client]);
+    Call_PushCell(newBalance);
     Call_PushString(reason);
     Call_Finish();
 }

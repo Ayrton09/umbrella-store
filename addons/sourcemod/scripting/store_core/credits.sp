@@ -191,7 +191,11 @@ void QueueCreditNotification(int client, int amount, const char[] reason)
     }
 }
 
-void ReportCreditsChanged(int client, int delta, const char[] reason, bool notify = false, bool persisted = false)
+// Records a balance change (ledger, stats, notification) and, unless the caller
+// fires them itself, the credit forwards. Operations touching two players record
+// both changes first and fire the forwards afterwards, so a forward handler that
+// changes credits again can never write its ledger row between the two.
+void ReportCreditsChanged(int client, int delta, const char[] reason, bool notify = false, bool persisted = false, bool fireForwards = true)
 {
     if (!IsValidClientConnected(client))
     {
@@ -213,12 +217,32 @@ void ReportCreditsChanged(int client, int delta, const char[] reason, bool notif
         QueueCreditNotification(client, delta, reason);
     }
 
+    if (fireForwards)
+    {
+        FireCreditForwards(client, delta, reason);
+    }
+}
+
+// balance is the balance the operation left, passed to US_OnCreditsChanged; -1
+// uses the current one. Two-player operations pass their committed balances so
+// a forward fired for the first player cannot leak into the second one's event.
+void FireCreditForwards(int client, int delta, const char[] reason, int balance = -1)
+{
+    if (!IsValidClientConnected(client) || delta == 0)
+    {
+        return;
+    }
+
+    // Captured before any forward runs: a handler of OnStoreCreditsGiven that
+    // changes credits again must not leak into this event's newBalance.
+    int newBalance = (balance >= 0) ? balance : g_iCredits[client];
+
     if (delta > 0)
     {
         ForwardCreditsGiven(client, delta, reason);
     }
 
-    ForwardCreditsChanged(client, delta, reason);
+    ForwardCreditsChanged(client, delta, reason, newBalance);
 }
 
 void AddCreditsEx(int client, int amount, const char[] reason, bool notify = true)
@@ -430,7 +454,9 @@ bool TryComputeCreditBalance(int current, int delta, int &next)
     return next >= 0 && next <= STORE_MAX_CREDITS;
 }
 
-bool ApplyCreditDeltasAtomic(int clientA, int deltaA, const char[] reasonA, int clientB, int deltaB, const char[] reasonB, bool notify, const char[] extraQuery)
+// extraExpected >= 0 makes the whole transaction roll back unless extraQuery
+// affects exactly that many rows.
+bool ApplyCreditDeltasAtomic(int clientA, int deltaA, const char[] reasonA, int clientB, int deltaB, const char[] reasonB, bool notify, const char[] extraQuery, int extraExpected = -1)
 {
     if (g_DB == null || !g_bLateDatabaseReady)
     {
@@ -491,7 +517,7 @@ bool ApplyCreditDeltasAtomic(int clientA, int deltaA, const char[] reasonA, int 
         return false;
     }
 
-    if (extraQuery[0] != '\0' && !ExecuteLockedStoreQuery("ApplyCreditDeltasAtomic", extraQuery))
+    if (extraQuery[0] != '\0' && !ExecuteLockedStoreQuery("ApplyCreditDeltasAtomic", extraQuery, extraExpected))
     {
         RollbackLockedStoreTransaction("ApplyCreditDeltasAtomic");
         return false;
@@ -514,16 +540,37 @@ bool ApplyCreditDeltasAtomic(int clientA, int deltaA, const char[] reasonA, int 
         return false;
     }
 
+    // Both balances are in memory before any forward runs, so a forward handler
+    // that changes one of these players again sees the committed state and its
+    // change is not overwritten afterwards.
     if (deltaA != 0)
     {
         g_iCredits[clientA] = nextA;
-        ReportCreditsChanged(clientA, deltaA, reasonA, notify, true);
     }
 
     if (clientB > 0 && deltaB != 0)
     {
         g_iCredits[clientB] = nextB;
-        ReportCreditsChanged(clientB, deltaB, reasonB, notify, true);
+    }
+
+    if (deltaA != 0)
+    {
+        ReportCreditsChanged(clientA, deltaA, reasonA, notify, true, false);
+    }
+
+    if (clientB > 0 && deltaB != 0)
+    {
+        ReportCreditsChanged(clientB, deltaB, reasonB, notify, true, false);
+    }
+
+    if (deltaA != 0)
+    {
+        FireCreditForwards(clientA, deltaA, reasonA, nextA);
+    }
+
+    if (clientB > 0 && deltaB != 0)
+    {
+        FireCreditForwards(clientB, deltaB, reasonB, nextB);
     }
 
     return true;

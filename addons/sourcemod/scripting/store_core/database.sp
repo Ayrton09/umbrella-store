@@ -804,6 +804,16 @@ public void OnInventoryLoaded(Database db, DBResultSet results, const char[] err
         InventoryOwnedSet(client, inv.item_id, true);
     }
 
+    if (g_bReloadAfterLoad[client])
+    {
+        // A marketplace sale changed this player's credits or inventory after
+        // the load queries had already read them. Load again from scratch.
+        g_bReloadAfterLoad[client] = false;
+        g_bIsLoading[client] = false;
+        LoadPlayer(client);
+        return;
+    }
+
     if (hadExpired)
     {
         DeleteExpiredInventoryRows(client, now);

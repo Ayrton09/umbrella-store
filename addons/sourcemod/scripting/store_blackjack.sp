@@ -5,6 +5,7 @@
 #include <sdktools>
 #include <umbrella_store>
 #include <umbrella_store_module_utils>
+#include <umbrella_store_owed>
 #include <multicolors>
 
 #define BJ_MAX_HAND_CARDS 12
@@ -136,7 +137,7 @@ public Plugin myinfo =
     name = "[Umbrella Store] Blackjack",
     author = "Ayrton09",
     description = "Blackjack module for Umbrella Store",
-    version = "1.5.5",
+    version = "1.6.0",
     url = ""
 };
 
@@ -150,6 +151,7 @@ public void OnPluginStart()
 {
     LoadTranslations("common.phrases");
     LoadTranslations("umbrella_store_blackjack.phrases");
+    USM_Owed_Init("Blackjack");
 
     gCvarMinBet = CreateConVar("umbrella_store_blackjack_min_bet", "100", "Minimum blackjack bet.", _, true, 1.0);
     gCvarMaxBet = CreateConVar("umbrella_store_blackjack_max_bet", "1000000", "Maximum blackjack bet.", _, true, 1.0);
@@ -222,7 +224,60 @@ public void OnPluginEnd()
 
     for (int i = 1; i <= MaxClients; i++)
     {
+        RefundOpenStakesOnUnload(i);
         ClearInvite(i);
+    }
+
+    USM_Owed_Shutdown();
+}
+
+// An admin unload is not the player's choice (a player who leaves mid-hand
+// forfeits instead): every stake already taken for a hand that has not been
+// settled is returned exactly once.
+void RefundOpenStakesOnUnload(int client)
+{
+    int refund = 0;
+
+    if (g_iMode[client] == BJMODE_SINGLE && !g_bRoundFinished[client] && g_iBet[client] > 0)
+    {
+        int stakes = 1;
+        if (g_bHasSplit[client])
+        {
+            stakes++;
+        }
+        if (g_bHandDoubled[client][0])
+        {
+            stakes++;
+        }
+        if (g_bHandDoubled[client][1])
+        {
+            stakes++;
+        }
+        refund = USM_SafeScale(g_iBet[client], stakes);
+        g_iBet[client] = 0;
+        g_bRoundFinished[client] = true;
+    }
+    else if (g_iMode[client] == BJMODE_PVP && g_iPvPBet[client] > 0)
+    {
+        refund = g_iPvPBet[client];
+        g_iPvPBet[client] = 0;
+    }
+
+    if (g_bTableStakeTaken[client] && g_iTableBet[client] > 0)
+    {
+        refund += g_iTableBet[client];
+        g_bTableStakeTaken[client] = false;
+        g_iTableBet[client] = 0;
+    }
+
+    if (refund <= 0)
+    {
+        return;
+    }
+
+    if (!LibraryExists("umbrella_store") || !US_AddCredits(client, refund, false))
+    {
+        USM_Owe(client, refund, "unload refund");
     }
 }
 
@@ -2293,10 +2348,8 @@ void ResolvePvPRound(int anyClient)
     {
         if (!US_ApplyCreditDeltas(client, g_iPvPBet[client], "blackjack_pvp_push", opponent, g_iPvPBet[opponent], "blackjack_pvp_push", true))
         {
-            LogError("[Umbrella Store] Blackjack failed to refund PvP push pot for clients %d and %d.", client, opponent);
-            ResetBlackjackClient(client, false);
-            ResetBlackjackClient(opponent, false);
-            return;
+            USM_Owe(client, g_iPvPBet[client], "pvp_push");
+            USM_Owe(opponent, g_iPvPBet[opponent], "pvp_push");
         }
         US_AddStat(client, "blackjack_games", 1);
         US_AddStat(opponent, "blackjack_games", 1);
@@ -2717,12 +2770,9 @@ bool TryGiveBlackjackCredits(int client, int amount, bool notify, const char[] c
         return true;
     }
 
-    LogError("[Umbrella Store] Blackjack failed to grant %d credits to client %d in %s.", amount, client, context);
-    if (IsValidClient(client))
-    {
-        ChatError(client, "%T", "Error Take Credits", client);
-    }
-    return false;
+    // The hand is already settled, so the credits are owed either way: they are
+    // stored as a debt and paid as soon as the store accepts them.
+    return USM_Owe(client, amount, context);
 }
 
 void ChatSuccess(int client, const char[] format, any ...)

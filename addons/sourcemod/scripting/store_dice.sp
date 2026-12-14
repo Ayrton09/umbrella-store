@@ -5,6 +5,7 @@
 #include <sdktools>
 #include <umbrella_store>
 #include <umbrella_store_module_utils>
+#include <umbrella_store_owed>
 #include <multicolors>
 
 #define DICE_TAG " {green}[Umbrella Store]{default}"
@@ -35,13 +36,14 @@ public Plugin myinfo =
     name = "[Umbrella Store] Casino - Dice",
     author = "Ayrton09",
     description = "Dados (bajo/siete/alto) contra la casa para Umbrella Store",
-    version = "1.5.5",
+    version = "1.6.0",
     url = ""
 };
 
 public void OnPluginStart()
 {
     LoadTranslations("umbrella_store_dice.phrases");
+    USM_Owed_Init("Dice");
 
     RegConsoleCmd("sm_dice", Command_Dice);
     RegConsoleCmd("sm_dados", Command_Dice);
@@ -100,6 +102,8 @@ public void OnPluginEnd()
         US_Casino_Unregister(DICE_CASINO_ID);
     }
     g_bRegistered = false;
+
+    USM_Owed_Shutdown();
 }
 
 public void OnClientDisconnect(int client)
@@ -314,13 +318,8 @@ void ResolveDice(int client, int prediction)
 
         if (!US_AddCredits(client, payout, false))
         {
-            // Refund the stake if the payout could not be granted.
-            if (!US_AddCredits(client, bet, false))
-            {
-                LogError("[Umbrella Store] Dice failed to refund stake %d to client %d.", bet, client);
-            }
-            Dice_Print(client, "%t", "Dice Transaction Failed");
-            return;
+            // The roll is already settled: keep the winnings as a debt.
+            USM_Owe(client, payout, "win payout");
         }
 
         US_AddStat(client, "dice_wins", 1);

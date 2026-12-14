@@ -3750,4 +3750,14 @@
         "fr" "Aucune entrée d'audit ne correspond à ce filtre."
         "de" "Keine Audit-Einträge für diesen Filter."
     }
+    "Rental Limit Reached"
+    {
+        "es" "Este alquiler ya llego al maximo de tiempo y no se puede extender mas."
+        "en" "This rental has reached its maximum length and cannot be extended further."
+        "ru" "Эта аренда достигла максимального срока и не может быть продлена."
+        "chi" "此租借已达到最长期限，无法再延长。"
+        "pt" "Este aluguel ja atingiu o tempo maximo e nao pode ser estendido."
+        "fr" "Cette location a atteint sa duree maximale et ne peut plus etre prolongee."
+        "de" "Diese Miete hat ihre maximale Dauer erreicht und kann nicht weiter verlaengert werden."
+    }
 }

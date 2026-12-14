@@ -219,30 +219,31 @@ bool ReleaseMarketplaceListingLock(const char[] safeSteamId, const char[] safeIt
     return true;
 }
 
-void SyncMarketplaceTransferInMemory(const char[] sellerSteamId, int buyer, const char[] itemId, int sellerNetCredits)
+// Mirrors a committed sale in memory. Every balance and inventory change is
+// applied first and the forwards run afterwards, so a forward handler that
+// changes the buyer or the seller again always starts from the committed state.
+void SyncMarketplaceTransferInMemory(const char[] sellerSteamId, int buyer, int buyerNewCredits, int price, const char[] itemId, int sellerNewCredits, int sellerNetCredits)
 {
     int seller = GetOnlineClientBySteamId(sellerSteamId);
     int sellerIndex = (seller > 0) ? FindInventoryIndexByItemId(seller, itemId) : -1;
 
-    if (seller > 0 && sellerIndex != -1)
+    g_iCredits[buyer] = buyerNewCredits;
+
+    if (seller > 0)
+    {
+        // The transaction wrote sellerNewCredits, computed from this same
+        // in-memory balance under the database lock.
+        g_iCredits[seller] = sellerNewCredits;
+    }
+
+    if (sellerIndex != -1)
     {
         g_hInventory[seller].Erase(sellerIndex);
         InventoryOwnedSet(seller, itemId, false);
         MarkInventoryChanged(seller);
-
-        // Mirror the capped value the transaction already committed rather than
-        // adding blind, so memory can never drift above STORE_MAX_CREDITS.
-        int sellerNewBalance = 0;
-        if (!TryComputeCreditBalance(g_iCredits[seller], sellerNetCredits, sellerNewBalance))
-        {
-            sellerNewBalance = STORE_MAX_CREDITS;
-            LogError("%s Marketplace sale credited %d to %N above the store maximum; balance clamped.", STORE_LOG_PREFIX, sellerNetCredits, seller);
-        }
-        g_iCredits[seller] = sellerNewBalance;
-        ReportCreditsChanged(seller, sellerNetCredits, "market_sale", false, true);
-        ForwardInventoryChanged(seller, itemId, "market_sale_out");
     }
 
+    bool buyerGotItem = false;
     if (g_hInventory[buyer] != null && !PlayerOwnsItem(buyer, itemId))
     {
         InventoryItem newInv;
@@ -251,6 +252,28 @@ void SyncMarketplaceTransferInMemory(const char[] sellerSteamId, int buyer, cons
         g_hInventory[buyer].PushArray(newInv, sizeof(InventoryItem));
         InventoryOwnedSet(buyer, itemId, true);
         MarkInventoryChanged(buyer);
+        buyerGotItem = true;
+    }
+
+    ReportCreditsChanged(buyer, -price, "market_buy", false, true, false);
+    if (seller > 0)
+    {
+        ReportCreditsChanged(seller, sellerNetCredits, "market_sale", false, true, false);
+    }
+
+    FireCreditForwards(buyer, -price, "market_buy", buyerNewCredits);
+    if (seller > 0)
+    {
+        FireCreditForwards(seller, sellerNetCredits, "market_sale", sellerNewCredits);
+    }
+
+    if (sellerIndex != -1)
+    {
+        ForwardInventoryChanged(seller, itemId, "market_sale_out");
+    }
+
+    if (buyerGotItem)
+    {
         ForwardInventoryChanged(buyer, itemId, "market_buy_in");
     }
 }
@@ -524,7 +547,15 @@ bool ExecuteMarketplacePurchase(int buyer, int listingId)
     // trading: without this a player could acquire a flag-restricted item they
     // are not allowed to own (and could never equip) by purchasing a listing.
     StoreItem listedItem;
-    if (FindStoreItemById(itemId, listedItem) && !HasAccess(buyer, listedItem.flag))
+    if (!FindStoreItemById(itemId, listedItem))
+    {
+        // The item was removed from the catalog after the listing was opened.
+        RollbackLockedStoreTransaction("ExecuteMarketplacePurchase");
+        PrintStorePhrase(buyer, "%T", "Item No Longer Exists", buyer);
+        return false;
+    }
+
+    if (!HasAccess(buyer, listedItem.flag))
     {
         RollbackLockedStoreTransaction("ExecuteMarketplacePurchase");
         PrintStorePhrase(buyer, "%T", "No Access Item", buyer);
@@ -600,7 +631,7 @@ bool ExecuteMarketplacePurchase(int buyer, int listingId)
         delete sellerCreditResults;
     }
 
-    int feeAmount = RoundToFloor(float(price * feePercent) / 100.0);
+    int feeAmount = PercentOfCredits(price, feePercent);
     int sellerNet = price - feeAmount;
     int buyerNewCredits = g_iCredits[buyer] - price;
 
@@ -681,9 +712,16 @@ bool ExecuteMarketplacePurchase(int buyer, int listingId)
         return false;
     }
 
-    g_iCredits[buyer] = buyerNewCredits;
-    ReportCreditsChanged(buyer, -price, "market_buy", false, true);
-    SyncMarketplaceTransferInMemory(sellerSteamId, buyer, itemId, sellerNet);
+    if (sellerClient <= 0)
+    {
+        int loadingSeller = GetLoadingClientBySteamId(sellerSteamId);
+        if (loadingSeller > 0)
+        {
+            g_bReloadAfterLoad[loadingSeller] = true;
+        }
+    }
+
+    SyncMarketplaceTransferInMemory(sellerSteamId, buyer, buyerNewCredits, price, itemId, sellerNewCredits, sellerNet);
     UpdatePlayerStat(buyer, "purchases_total", 1);
 
     StoreItem item;
@@ -1126,7 +1164,7 @@ void ShowMarketplaceListingDetails(int client, int listingId, bool ownListing)
     Format(display, sizeof(display), "%T", "Market Listing Price", client, priceText);
     AddMenuItemText(menu, "price", display, ITEMDRAW_DISABLED);
 
-    int feeAmount = RoundToFloor(float(price * feePercent) / 100.0);
+    int feeAmount = PercentOfCredits(price, feePercent);
     int netAmount = price - feeAmount;
     FormatCreditsAmount(client, feeAmount, priceText, sizeof(priceText));
     Format(display, sizeof(display), "%T", "Market Listing Fee", client, priceText, feePercent);

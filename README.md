@@ -7,7 +7,7 @@
 ![Game](https://img.shields.io/badge/game-CS%3AS-orange)
 ![Database](https://img.shields.io/badge/database-MySQL%20%2F%20SQLite-lightgrey)
 ![Plugins](https://img.shields.io/badge/plugins-25-informational)
-![API](https://img.shields.io/badge/API-v7-purple)
+![API](https://img.shields.io/badge/API-v8-purple)
 ![Languages](https://img.shields.io/badge/languages-7-yellow)
 [![License](https://img.shields.io/badge/license-GPLv3-blue)](LICENSE)
 
@@ -48,6 +48,8 @@ Umbrella Store is not a patched legacy fork. `store_core` provides the economy, 
 | `store_daily` | Daily reward with streak bonus | `!daily` `!diario` |
 | `store_giveaway` | Admin-run giveaway with HUD roulette | `!giveaway` `!giveawaycancel` |
 
+A bet that was already charged is settled once: refunded when a game is cancelled, disabled, or its plugin is unloaded, and paid out when it was won. If the store cannot pay right then (credit cap, database error, core unavailable), the amount is stored as a debt in `store_casino_debts` and paid automatically when the player is online again, also after a restart. While the database itself is unreachable, new debts wait in the module's memory until they can be stored; any still unstored when the module unloads are written to the error log for manual payment. Paid debts are kept for 30 days, which is the window in which a delayed retry of the same debt is recognised and ignored.
+
 ### Cosmetics
 
 | Plugin | Item type | What it does |
@@ -71,7 +73,7 @@ Umbrella Store is not a patched legacy fork. `store_core` provides the economy, 
 
 ## Requirements
 
-- **SourceMod 1.12 or newer.** The shipped plugins are built with the latest stable 1.12 release (build 7260).
+- **SourceMod 1.12 or newer.** The shipped plugins are built with SourceMod 1.12.0.7265.
 - SDKTools, SDKHooks, and ClientPrefs (included with SourceMod).
 - A MySQL or SQLite database entry in `databases.cfg`.
 - Optional: the `adminmenu` plugin adds a Store Admin category to `!admin`, and the `cstrike` extension is used for skin model resets on CS:S. The core loads without either.
@@ -125,7 +127,8 @@ Common keys for every item type:
 | Key | Description |
 | --- | --- |
 | `name`, `type`, `category`, `description` | Display data and the module that handles the item |
-| `price`, `sale_price`, `sell_percent_override` | Buy price, discounted price, and custom sell refund |
+| `price`, `sale_price`, `sell_percent_override` | Buy price, fixed sell refund, and sell refund percent. The refund never exceeds the cheapest permanent price |
+| `plans` | Rental plans as `days:price` pairs separated by `;`, `0` days = permanent, e.g. `7:500;30:1500;0:5000`. Takes precedence over `plans` inside `metadata` |
 | `team` | `0` any team, `2` T only, `3` CT only |
 | `flag` | SourceMod admin flag required to buy or use the item |
 | `rarity`, `sort_order`, `hidden` | Menu presentation |
@@ -605,7 +608,7 @@ Some modules also register older `sm_`/`store_` prefixed aliases of these ConVar
 
 ## Extending the store
 
-Third-party plugins integrate through the public API (v7) in [`umbrella_store.inc`](addons/sourcemod/scripting/include/umbrella_store.inc) without editing the core: menu sections, custom item types, item metadata, equipped-item enumeration, transaction-safe credit deltas, shared database access, stats, quests, leaderboards, audit events, and pre/post forwards for purchase, equip, trade, credits, and inventory changes.
+Third-party plugins integrate through the public API (v8) in [`umbrella_store.inc`](addons/sourcemod/scripting/include/umbrella_store.inc) without editing the core: menu sections, custom item types, item metadata, equipped-item enumeration, transaction-safe credit deltas, shared database access, stats, quests, leaderboards, audit events, and pre/post forwards for purchase, equip, trade, credits, and inventory changes.
 
 ```c
 #include <sourcemod>
@@ -667,6 +670,7 @@ spcomp64 -i <sourcemod>/scripting/include -i include store_core.sp -o ../plugins
 - Built for Counter-Strike: Source. The economy, casino, and chat modules use generic SourceMod APIs; the cosmetic modules rely on CS:S entities, temp entities, and projectile classnames.
 - The camera module depends on the server allowing thirdperson.
 - On CS:GO, chat colors are limited to the classic MultiColors subset.
+- One server per economy. Each server keeps the balances and inventories of its online players in memory and writes them back, so if several servers point at the same database, a change made on one server for a player who is online on another (for example the marketplace sale of their listing) can be overwritten by that other server. Sharing one economy between servers running at the same time is not supported.
 
 ## License
 

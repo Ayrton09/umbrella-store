@@ -5,6 +5,7 @@
 #include <sdktools>
 #include <umbrella_store>
 #include <umbrella_store_module_utils>
+#include <umbrella_store_owed>
 #include <multicolors>
 
 #define US_CHAT_TAG " {green}[Umbrella Store]{default}"
@@ -23,7 +24,7 @@ public Plugin myinfo =
     name        = "[Umbrella Store] Casino - Coinflip",
     author      = "Ayrton09",
     description = "Coinflip contra la casa y versus jugador para Umbrella Store",
-    version     = "1.5.5",
+    version     = "1.6.0",
     url         = ""
 };
 
@@ -89,7 +90,7 @@ Handle g_hChallengeTimer[MAXPLAYERS + 1];
 
 void TrackCoinflipResult(int client, int net, bool win)
 {
-    if (!IsValidClient(client))
+    if (!IsValidClient(client) || !LibraryExists("umbrella_store"))
     {
         return;
     }
@@ -200,6 +201,7 @@ public void OnCoinflipAliasCvarChanged(ConVar convar, const char[] oldValue, con
 public void OnPluginStart()
 {
     LoadTranslations("umbrella_store_coinflip.phrases");
+    USM_Owed_Init("Coinflip");
 
     RegConsoleCmd("sm_coinflip", Command_Coinflip);
     RegConsoleCmd("sm_cf", Command_Coinflip);
@@ -328,14 +330,74 @@ public void OnPluginEnd()
         US_Casino_Unregister(CASINO_ID);
     }
 
+    // Every flip whose stakes were already taken has a decided result: settle
+    // it before the module goes away instead of dropping the stakes.
+    for (int i = 1; i <= MaxClients; i++)
+    {
+        FinishOpenHouseFlip(i);
+        FinishOpenPvpFlip(i);
+    }
+
     for (int i = 1; i <= MaxClients; i++)
     {
         CleanupState(i);
     }
+
+    USM_Owed_Shutdown();
+}
+
+void FinishOpenHouseFlip(int client)
+{
+    if (client < 1 || client > MaxClients || !g_bRolling[client] || g_bAnimPvp[client] || g_iAnimBet[client] <= 0)
+    {
+        return;
+    }
+
+    if (g_hAnimTimer[client] != null)
+    {
+        KillTimer(g_hAnimTimer[client]);
+        g_hAnimTimer[client] = null;
+    }
+
+    FinishHouseCoinflip(client);
+}
+
+void FinishOpenPvpFlip(int client)
+{
+    if (client < 1 || client > MaxClients || !g_bRolling[client] || !g_bAnimPvp[client] || g_bPvpResolved[client])
+    {
+        return;
+    }
+
+    int opponent = g_iAnimOpponent[client];
+    if (opponent < 1 || opponent > MaxClients || !g_bAnimPvp[opponent] || g_iAnimOpponent[opponent] != client || g_bPvpResolved[opponent])
+    {
+        return;
+    }
+
+    for (int i = 0; i < 2; i++)
+    {
+        int side = (i == 0) ? client : opponent;
+        if (g_hAnimTimer[side] != null)
+        {
+            KillTimer(g_hAnimTimer[side]);
+            g_hAnimTimer[side] = null;
+        }
+    }
+
+    g_bPvpResolved[client] = true;
+    g_bPvpResolved[opponent] = true;
+
+    int winner = (g_iAnimResult[client] == 1) ? client : opponent;
+    int loser = (winner == client) ? opponent : client;
+    FinishPvpCoinflip(client, opponent, winner, loser, g_iAnimBet[client]);
 }
 
 public void OnClientDisconnect(int client)
 {
+    // A house flip's result is decided when the stake is taken, so leaving
+    // during the animation does not change it: settle it now.
+    FinishOpenHouseFlip(client);
     ResolvePvpDisconnect(client);
     CleanupState(client);
 
@@ -346,6 +408,9 @@ public void OnClientDisconnect(int client)
     }
 }
 
+// A player in a PvP flip left (or their timer found the opponent gone). The
+// winner was drawn before the animation, so leaving never changes it: the
+// regular finish pays the drawn winner and records both players exactly once.
 void ResolvePvpDisconnect(int client)
 {
     if (client < 1 || client > MaxClients || !g_bAnimPvp[client] || !g_bRolling[client] || g_bPvpResolved[client])
@@ -354,37 +419,32 @@ void ResolvePvpDisconnect(int client)
     }
 
     int opponent = g_iAnimOpponent[client];
-    int amount = g_iAnimBet[client];
-    if (!IsValidClient(opponent) || !g_bAnimPvp[opponent] || g_iAnimOpponent[opponent] != client)
+    if (opponent >= 1 && opponent <= MaxClients && g_bAnimPvp[opponent] && g_iAnimOpponent[opponent] == client && !g_bPvpResolved[opponent])
     {
+        FinishOpenPvpFlip(client);
         return;
     }
 
+    // The opponent's side is already gone without a resolution (should not
+    // happen, their disconnect resolves the match). Settle this side alone.
     g_bPvpResolved[client] = true;
-    g_bPvpResolved[opponent] = true;
-
-    int pot = USM_SafeScale(amount, 2);
-    if (amount > 0)
+    int amount = g_iAnimBet[client];
+    if (g_iAnimResult[client] == 1)
     {
-        if (!US_AddCredits(opponent, pot, false))
+        int pot = USM_SafeScale(amount, 2);
+        if (pot > 0 && (!LibraryExists("umbrella_store") || !US_AddCredits(client, pot, false)))
         {
-            LogError("[Umbrella Store] Coinflip failed to pay disconnected PvP pot %d to client %d.", pot, opponent);
-            // Refund the surviving player's own stake so the held bet is never lost.
-            if (!US_AddCredits(opponent, amount, false))
-            {
-                LogError("[Umbrella Store] Coinflip failed to refund stake %d to client %d.", amount, opponent);
-            }
-            ResetAnimState(opponent);
-            return;
+            USM_Owe(client, pot, "PvP pot");
         }
+        TrackCoinflipResult(client, amount, true);
     }
-
-    TrackCoinflipResult(opponent, amount, true);
-
-    EmitConfiguredSound(opponent, gCvarWinSound);
-    CF_Print(opponent, "%t", "CF PvP Opponent Disconnected", pot);
-    g_fNextUse[opponent] = GetGameTime() + gCvarCooldown.FloatValue;
-    ResetAnimState(opponent);
+    else
+    {
+        LogError("[Umbrella Store] Coinflip PvP of client %d was won by a player who already left; their pot of %d could not be paid.", client, USM_SafeScale(amount, 2));
+        TrackCoinflipResult(client, -amount, false);
+    }
+    g_fNextUse[client] = GetGameTime() + gCvarCooldown.FloatValue;
+    ResetAnimState(client);
 }
 
 void CleanupState(int client)
@@ -1087,6 +1147,11 @@ public Action Timer_HouseAnimation(Handle timer, any userid)
     int client = GetClientOfUserId(userid);
     if (!IsValidClient(client) || !g_bRolling[client])
     {
+        // This timer is ending: never leave its handle behind.
+        if (client > 0 && g_hAnimTimer[client] == timer)
+        {
+            g_hAnimTimer[client] = null;
+        }
         return Plugin_Stop;
     }
 
@@ -1106,6 +1171,11 @@ public Action Timer_PvpAnimation(Handle timer, any userid)
     int client = GetClientOfUserId(userid);
     if (!IsValidClient(client) || !g_bRolling[client])
     {
+        // This timer is ending: never leave its handle behind.
+        if (client > 0 && g_hAnimTimer[client] == timer)
+        {
+            g_hAnimTimer[client] = null;
+        }
         return Plugin_Stop;
     }
 
@@ -1166,16 +1236,10 @@ void FinishHouseCoinflip(int client)
             reward = 1;
         }
 
-        if (!US_AddCredits(client, reward, false))
+        if (!LibraryExists("umbrella_store") || !US_AddCredits(client, reward, false))
         {
-            LogError("[Umbrella Store] Coinflip failed to pay %d credits to client %d.", reward, client);
-            // Refund the original stake so a core failure never costs the player their bet.
-            if (!US_AddCredits(client, bet, false))
-            {
-                LogError("[Umbrella Store] Coinflip failed to refund stake %d to client %d.", bet, client);
-            }
-            ResetAnimState(client);
-            return;
+            // The flip is already settled: keep the winnings as a debt.
+            USM_Owe(client, reward, "win payout");
         }
         TrackCoinflipResult(client, reward - bet, true);
         EmitConfiguredSound(client, gCvarWinSound);
@@ -1201,6 +1265,13 @@ void FinishPvpCoinflip(int clientA, int clientB, int winner, int loser, int amou
 {
     if (!IsValidClient(winner) || !IsValidClient(loser))
     {
+        // Both stakes were already taken and the winner is decided: the pot is
+        // still owed even if one side is no longer in game.
+        int unpaidPot = USM_SafeScale(amount, 2);
+        if (unpaidPot > 0 && (!LibraryExists("umbrella_store") || !US_AddCredits(winner, unpaidPot, false)))
+        {
+            USM_Owe(winner, unpaidPot, "PvP pot");
+        }
         if (IsValidClient(clientA))
         {
             ResetAnimState(clientA);
@@ -1219,24 +1290,10 @@ void FinishPvpCoinflip(int clientA, int clientB, int winner, int loser, int amou
     }
 
     int pot = USM_SafeScale(amount, 2);
-    if (!US_AddCredits(winner, pot, false))
+    if (!LibraryExists("umbrella_store") || !US_AddCredits(winner, pot, false))
     {
-        LogError("[Umbrella Store] Coinflip failed to pay PvP pot %d to client %d.", pot, winner);
-        // Refund both stakes so a core failure never costs either player their bet.
-        if (!US_AddCredits(winner, amount, false))
-        {
-            LogError("[Umbrella Store] Coinflip failed to refund stake %d to winner %d.", amount, winner);
-        }
-        if (!US_AddCredits(loser, amount, false))
-        {
-            LogError("[Umbrella Store] Coinflip failed to refund stake %d to loser %d.", amount, loser);
-        }
-        ResetAnimState(clientA);
-        if (clientB != clientA)
-        {
-            ResetAnimState(clientB);
-        }
-        return;
+        // The match is already decided: keep the pot as a debt.
+        USM_Owe(winner, pot, "PvP pot");
     }
     TrackCoinflipResult(winner, amount, true);
     TrackCoinflipResult(loser, -amount, false);
@@ -1510,8 +1567,16 @@ void HighlightChatCommands(const char[] input, char[] output, int maxlen)
     output[outPos] = '\0';
 }
 
+// Single place that ends a flip for one player: its animation timer is killed
+// here, so no stale handle or old timer can reach a later flip.
 void ResetAnimState(int client)
 {
+    if (g_hAnimTimer[client] != null)
+    {
+        KillTimer(g_hAnimTimer[client]);
+        g_hAnimTimer[client] = null;
+    }
+
     g_bRolling[client] = false;
     g_iAnimStep[client] = 0;
     g_iAnimChoice[client] = 0;

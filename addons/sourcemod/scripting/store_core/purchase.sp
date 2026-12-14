@@ -9,41 +9,46 @@ int GetSellPrice(int price)
     }
 
     int sellPercent = (gCvarSellPercent != null) ? gCvarSellPercent.IntValue : STORE_SELL_PERCENT;
-    if (sellPercent < 0)
-    {
-        sellPercent = 0;
-    }
-    else if (sellPercent > 100)
-    {
-        sellPercent = 100;
-    }
-
-    return (price * sellPercent) / 100;
+    return PercentOfCredits(price, sellPercent);
 }
 
-int GetItemSellPrice(const StoreItem item)
+int GetItemSellPrice(StoreItem item)
 {
+    int refund;
     if (item.sale_price >= 0)
     {
-        return item.sale_price;
+        refund = item.sale_price;
     }
-
-    if (item.sell_percent_override >= 0)
+    else if (item.sell_percent_override >= 0)
     {
-        int sellPercent = item.sell_percent_override;
-        if (sellPercent < 0)
-        {
-            sellPercent = 0;
-        }
-        else if (sellPercent > 100)
-        {
-            sellPercent = 100;
-        }
-
-        return (item.price * sellPercent) / 100;
+        refund = PercentOfCredits(item.price, item.sell_percent_override);
+    }
+    else
+    {
+        refund = GetSellPrice(item.price);
     }
 
-    return GetSellPrice(item.price);
+    // Selling must never pay more than the cheapest way to buy the item for
+    // good, or buying and selling it in a loop would mint credits.
+    int cap = GetItemMinPermanentPrice(item);
+    return (refund > cap) ? cap : refund;
+}
+
+// Cheapest permanent plan, or the base price when the item is rental-only.
+int GetItemMinPermanentPrice(StoreItem item)
+{
+    int planDays[MAX_ITEM_PLANS], planPrice[MAX_ITEM_PLANS];
+    int count = GetItemPlans(item, planDays, planPrice);
+    int minPrice = -1;
+    for (int i = 0; i < count; i++)
+    {
+        if (planDays[i] == 0 && (minPrice < 0 || planPrice[i] < minPrice))
+        {
+            minPrice = planPrice[i];
+        }
+    }
+
+    return (minPrice >= 0) ? minPrice : item.price;
 }
 
 bool CanPlayerUseItem(int client, StoreItem item, bool notify = false)
@@ -266,6 +271,8 @@ int GetItemMinPlanPrice(StoreItem item)
 
 // Expiry for a plan: 0 = permanent. For timed plans, extends from the later of
 // "now" and any existing rental so renewals stack instead of resetting.
+// Returns -1 when the full plan length no longer fits below the 32-bit expiry
+// limit: the purchase is refused instead of charging for time it cannot add.
 int ComputeRentalExpiry(int planDays, int currentExpires)
 {
     if (planDays <= 0)
@@ -277,11 +284,9 @@ int ComputeRentalExpiry(int planDays, int currentExpires)
     int base = (currentExpires > now) ? currentExpires : now;
     int addSeconds = planDays * 86400;   // planDays capped at 3650, so this fits
 
-    // Clamp the absolute expiry to avoid 32-bit overflow when renewals stack on
-    // top of the current unix time (which is already ~1.7e9).
-    if (base > 2000000000 - addSeconds)
+    if (base > STORE_MAX_RENTAL_EXPIRY - addSeconds)
     {
-        return 2000000000;
+        return -1;
     }
     return base + addSeconds;
 }
@@ -595,6 +600,14 @@ bool BuyItem(int client, const char[] itemId, bool equipAfterPurchase = false, b
     }
     bool isRenewal = PlayerOwnsItem(client, item.id);
     int newExpiry = ComputeRentalExpiry(planDays, GetInventoryExpiry(client, item.id));
+    if (newExpiry < 0)
+    {
+        if (notify)
+        {
+            PrintStorePhrase(client, "%T", "Rental Limit Reached", client);
+        }
+        return false;
+    }
 
     int newCredits = g_iCredits[client] - effectivePrice;
     if (newCredits < 0)
@@ -651,10 +664,8 @@ bool BuyItem(int client, const char[] itemId, bool equipAfterPurchase = false, b
         return false;
     }
 
+    // Balance and inventory are both updated before any forward runs.
     g_iCredits[client] = newCredits;
-    char buyReason[64];
-    Format(buyReason, sizeof(buyReason), "buy:%s", item.id);
-    ReportCreditsChanged(client, -effectivePrice, buyReason, false, true);
 
     if (isRenewal)
     {
@@ -677,6 +688,10 @@ bool BuyItem(int client, const char[] itemId, bool equipAfterPurchase = false, b
         InventoryOwnedSet(client, item.id, true);
     }
     MarkInventoryChanged(client);
+
+    char buyReason[64];
+    Format(buyReason, sizeof(buyReason), "buy:%s", item.id);
+    ReportCreditsChanged(client, -effectivePrice, buyReason, false, true);
     ForwardInventoryChanged(client, item.id, "purchase");
     UpdatePlayerStat(client, "purchases_total", 1);
 

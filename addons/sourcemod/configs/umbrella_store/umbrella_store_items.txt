@@ -33,6 +33,7 @@
     //   requires_item
     //   bundle_id
     //   hidden
+    //   plans
     //   metadata
     //
     // Notes:
@@ -40,6 +41,12 @@
     //   - For tag items, `value` is the actual chat tag text and color tags.
     //   - For namecolor and chatcolor, `value` is just the color token.
     //   - For skin items, `model` is required.
+    //   - `sale_price` is a fixed sell refund and `sell_percent_override` a sell
+    //     refund percent. The refund never exceeds the cheapest permanent price.
+    //   - `plans` sells the item as rentals: "days:price" pairs separated by ';',
+    //     0 days = permanent, for example "7:500;30:1500;0:5000". Use this key,
+    //     not `metadata`: it takes precedence, and inside `metadata` the ';'
+    //     separates metadata pairs, so only one plan fits there.
     //   - The color preset below is aimed at Source 2009 games like CS:S.
     //   - CS:GO only guarantees the classic Multi-Colors subset.
     //

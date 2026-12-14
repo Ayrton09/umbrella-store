@@ -336,15 +336,15 @@ bool RedeemVoucherCode(int client, const char[] rawCode)
         return false;
     }
 
+    // Balance and inventory are both updated before any forward runs.
+    bool creditsApplied = false;
     if (credits > 0)
     {
         int newBalance;
         if (TryComputeCreditBalance(g_iCredits[client], credits, newBalance))
         {
             g_iCredits[client] = newBalance;
-            char reason[96];
-            Format(reason, sizeof(reason), "voucher:%s", code);
-            ReportCreditsChanged(client, credits, reason, true, true);
+            creditsApplied = true;
         }
         else
         {
@@ -363,6 +363,17 @@ bool RedeemVoucherCode(int client, const char[] rawCode)
         g_hInventory[client].PushArray(newInv, sizeof(InventoryItem));
         InventoryOwnedSet(client, item.id, true);
         MarkInventoryChanged(client);
+    }
+
+    if (creditsApplied)
+    {
+        char reason[96];
+        Format(reason, sizeof(reason), "voucher:%s", code);
+        ReportCreditsChanged(client, credits, reason, true, true);
+    }
+
+    if (givesItem)
+    {
         ForwardInventoryChanged(client, item.id, "voucher");
     }
 

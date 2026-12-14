@@ -5,6 +5,7 @@
 #include <sdktools>
 #include <umbrella_store>
 #include <umbrella_store_module_utils>
+#include <umbrella_store_owed>
 #include <multicolors>
 
 #define LB_CHAT_TAG " {green}[Umbrella Store]{default}"
@@ -64,13 +65,14 @@ public Plugin myinfo =
     name = "[Umbrella Store] Lootbox",
     author = "Ayrton09",
     description = "Cajas con premios de creditos e items para Umbrella Store",
-    version = "1.5.5",
+    version = "1.6.0",
     url = ""
 };
 
 public void OnPluginStart()
 {
     LoadTranslations("umbrella_store_lootbox.phrases");
+    USM_Owed_Init("Lootbox");
 
     RegConsoleCmd("sm_lootbox", Command_Lootbox);
     RegConsoleCmd("sm_cajas", Command_Lootbox);
@@ -137,6 +139,8 @@ public void OnPluginEnd()
     {
         ResetAnim(i);
     }
+
+    USM_Owed_Shutdown();
 }
 
 public void OnClientDisconnect(int client)
@@ -451,7 +455,7 @@ void OpenBox(int client, int boxIndex)
         // Should not happen (boxes with no rewards are dropped at load), refund.
         if (box.price > 0 && !US_AddCredits(client, box.price, false))
         {
-            LogError("[Umbrella Store] Lootbox could not refund price %d to client %d (at credit cap).", box.price, client);
+            USM_Owe(client, box.price, "box price refund");
         }
         LB_Print(client, "%t", "Lootbox Transaction Failed");
         return;
@@ -464,7 +468,7 @@ void OpenBox(int client, int boxIndex)
         // Granting failed: refund the box price so the player is not worse off.
         if (box.price > 0 && !US_AddCredits(client, box.price, false))
         {
-            LogError("[Umbrella Store] Lootbox could not refund price %d to client %d (at credit cap).", box.price, client);
+            USM_Owe(client, box.price, "box price refund");
         }
         LB_Print(client, "%t", "Lootbox Transaction Failed");
         return;
