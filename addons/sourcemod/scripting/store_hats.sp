@@ -11,6 +11,23 @@
 
 ConVar gCvarEnabled;
 ConVar gCvarHideOwn;
+ConVar gCvarModelOverride;
+ConVar gCvarDefaultT;
+ConVar gCvarDefaultCT;
+
+// Stock CS:S player models. ct_gsg9 and ct_sas have no "forward" attachment,
+// so a hat parented to it would stay at the player's feet.
+static const char g_szStockModels[][] =
+{
+    "models/player/ct_urban.mdl",
+    "models/player/ct_gsg9.mdl",
+    "models/player/ct_sas.mdl",
+    "models/player/ct_gign.mdl",
+    "models/player/t_phoenix.mdl",
+    "models/player/t_leet.mdl",
+    "models/player/t_arctic.mdl",
+    "models/player/t_guerilla.mdl"
+};
 
 int g_iHatEntities[MAXPLAYERS + 1][MAX_CLIENT_HATS];
 
@@ -19,7 +36,7 @@ public Plugin myinfo =
     name = "[Umbrella Store] Hats",
     author = "Ayrton09",
     description = "Attached hat model item module for Umbrella Store",
-    version = "1.6.1",
+    version = "1.6.2",
     url = ""
 };
 
@@ -30,6 +47,9 @@ public void OnPluginStart()
     gCvarEnabled = CreateConVar("umbrella_store_hats_enabled", "1", "Enable Umbrella Store hats.", FCVAR_NONE, true, 0.0, true, 1.0);
     gCvarEnabled.AddChangeHook(Cvar_EnabledChanged);
     gCvarHideOwn = CreateConVar("umbrella_store_hats_hide_own", "1", "Hide a player's own hat in first person.", FCVAR_NONE, true, 0.0, true, 1.0);
+    gCvarModelOverride = CreateConVar("umbrella_store_hats_model_override", "1", "When a player wearing a hat uses a stock model without a hat attachment (ct_gsg9, ct_sas), switch it to the team's default model below. 0 = no hat on those models. Store skins are never replaced.", FCVAR_NONE, true, 0.0, true, 1.0);
+    gCvarDefaultT = CreateConVar("umbrella_store_hats_default_t", "models/player/t_leet.mdl", "Terrorist model used by umbrella_store_hats_model_override.");
+    gCvarDefaultCT = CreateConVar("umbrella_store_hats_default_ct", "models/player/ct_urban.mdl", "Counter-Terrorist model used by umbrella_store_hats_model_override.");
     AutoExecConfig(true, "umbrella_store_hats");
 
     US_RegisterItemType("hat", "hats", true, false);
@@ -320,6 +340,11 @@ void CreateHat(int client, const char[] itemId, int index)
     USM_ParseVector(positionText, offset, defaultPosition);
     USM_ParseVector(anglesText, addAngles, defaultAngles);
 
+    if (!EnsureHatAttachment(client, attachment))
+    {
+        return;
+    }
+
     float origin[3], angles[3], fwd[3], right[3], up[3];
     GetClientAbsOrigin(client, origin);
     GetClientAbsAngles(client, angles);
@@ -361,6 +386,65 @@ void CreateHat(int client, const char[] itemId, int index)
 
     g_iHatEntities[client][index] = EntIndexToEntRef(entity);
     SDKHook(entity, SDKHook_SetTransmit, Hook_HatTransmit);
+}
+
+bool IsStockPlayerModel(const char[] model)
+{
+    for (int i = 0; i < sizeof(g_szStockModels); i++)
+    {
+        if (StrEqual(model, g_szStockModels[i], false))
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+// Parenting to an attachment the model does not have leaves the hat at the
+// player's origin, on the floor. Returns false when the hat must not be created.
+bool EnsureHatAttachment(int client, const char[] attachment)
+{
+    if (LookupEntityAttachment(client, attachment))
+    {
+        return true;
+    }
+
+    if (!gCvarModelOverride.BoolValue)
+    {
+        return false;
+    }
+
+    char current[PLATFORM_MAX_PATH];
+    GetClientModel(client, current, sizeof(current));
+    if (!IsStockPlayerModel(current))
+    {
+        return false;
+    }
+
+    char fallback[PLATFORM_MAX_PATH];
+    int team = GetClientTeam(client);
+    if (team == USM_TEAM_T)
+    {
+        gCvarDefaultT.GetString(fallback, sizeof(fallback));
+    }
+    else if (team == USM_TEAM_CT)
+    {
+        gCvarDefaultCT.GetString(fallback, sizeof(fallback));
+    }
+
+    if (fallback[0] == '\0' || StrEqual(fallback, current, false) || !FileExists(fallback, true))
+    {
+        return false;
+    }
+
+    if (!IsModelPrecached(fallback))
+    {
+        PrecacheModel(fallback, true);
+    }
+
+    SetEntityModel(client, fallback);
+    return LookupEntityAttachment(client, attachment) != 0;
 }
 
 public Action Hook_HatTransmit(int entity, int client)

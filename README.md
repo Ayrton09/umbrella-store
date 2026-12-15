@@ -453,6 +453,9 @@ Every plugin generates its own file in `cfg/sourcemod/`. Click a module to expan
 | --- | --- | --- |
 | `umbrella_store_hats_enabled` | `1` | Enable Umbrella Store hats. |
 | `umbrella_store_hats_hide_own` | `1` | Hide a player's own hat in first person. |
+| `umbrella_store_hats_model_override` | `1` | When a player wearing a hat uses a stock model without a hat attachment (ct_gsg9, ct_sas), switch it to the team's default model below. 0 = no hat on those models. Store skins are never replaced. |
+| `umbrella_store_hats_default_t` | `models/player/t_leet.mdl` | Terrorist model used by umbrella_store_hats_model_override. |
+| `umbrella_store_hats_default_ct` | `models/player/ct_urban.mdl` | Counter-Terrorist model used by umbrella_store_hats_model_override. |
 
 </details>
 
