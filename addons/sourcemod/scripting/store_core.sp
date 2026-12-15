@@ -11,6 +11,7 @@
 #include <sdktools>
 #include <sdkhooks>
 #include <multicolors>
+#include <umbrella_store_downloads>
 
 // =========================================================================
 // CONFIG
@@ -359,7 +360,7 @@ public Plugin myinfo =
     name = "[Umbrella Store] Core",
     author = "Ayrton09",
     description = "Core store module for Umbrella Store",
-    version = "1.6.0",
+    version = "1.6.1",
     url = ""
 };
 

@@ -511,57 +511,6 @@ bool FindStoreItemById(const char[] itemId, StoreItem item)
     return true;
 }
 
-void AddDownloadIfExists(const char[] filePath)
-{
-    if (filePath[0] != '\0' && FileExists(filePath, true))
-    {
-        AddFileToDownloadsTable(filePath);
-    }
-}
-
-void RegisterModelDownloads(const char[] modelPath)
-{
-    if (modelPath[0] == '\0' || !FileExists(modelPath, true))
-    {
-        return;
-    }
-
-    AddFileToDownloadsTable(modelPath);
-
-    int len = strlen(modelPath);
-    if (len < 5)
-    {
-        return;
-    }
-
-    char base[PLATFORM_MAX_PATH];
-    strcopy(base, sizeof(base), modelPath);
-    base[len - 4] = '\0';
-
-    char filePath[PLATFORM_MAX_PATH];
-
-    Format(filePath, sizeof(filePath), "%s.vvd", base);
-    AddDownloadIfExists(filePath);
-
-    Format(filePath, sizeof(filePath), "%s.dx80.vtx", base);
-    AddDownloadIfExists(filePath);
-
-    Format(filePath, sizeof(filePath), "%s.dx90.vtx", base);
-    AddDownloadIfExists(filePath);
-
-    Format(filePath, sizeof(filePath), "%s.sw.vtx", base);
-    AddDownloadIfExists(filePath);
-
-    Format(filePath, sizeof(filePath), "%s.vtx", base);
-    AddDownloadIfExists(filePath);
-
-    Format(filePath, sizeof(filePath), "%s.xbox.vtx", base);
-    AddDownloadIfExists(filePath);
-
-    Format(filePath, sizeof(filePath), "%s.phy", base);
-    AddDownloadIfExists(filePath);
-}
-
 bool HasTxtExtension(const char[] fileName)
 {
     int len = strlen(fileName);
@@ -698,14 +647,14 @@ bool LoadItemsConfigFile(const char[] path, int &loadedSkins, int &loadedTags, i
             }
 
             PrecacheModel(item.szModel, true);
-            RegisterModelDownloads(item.szModel);
+            USM_AddModelDownloads(item.szModel);
 
             if (item.szArms[0] != '\0')
             {
                 if (FileExists(item.szArms, true))
                 {
                     PrecacheModel(item.szArms, true);
-                    RegisterModelDownloads(item.szArms);
+                    USM_AddModelDownloads(item.szArms);
                 }
                 else
                 {
