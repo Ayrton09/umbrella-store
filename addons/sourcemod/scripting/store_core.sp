@@ -360,7 +360,7 @@ public Plugin myinfo =
     name = "[Umbrella Store] Core",
     author = "Ayrton09",
     description = "Core store module for Umbrella Store",
-    version = "1.6.2",
+    version = "1.6.3",
     url = ""
 };
 
@@ -411,6 +411,7 @@ public void OnPluginStart()
 
     RegConsoleCmd("sm_store", Cmd_Store);
     RegConsoleCmd("sm_tienda", Cmd_Store);
+    RegConsoleCmd("sm_shop", Cmd_Store);
     RegConsoleCmd("sm_profile", Cmd_Profile);
     RegConsoleCmd("sm_perfil", Cmd_Profile);
     RegConsoleCmd("sm_market", Cmd_Market);

@@ -25,7 +25,7 @@ public Plugin myinfo =
     name = "[Umbrella Store] Tracers",
     author = "Ayrton09",
     description = "Bullet tracer item module for Umbrella Store",
-    version = "1.6.2",
+    version = "1.6.3",
     url = ""
 };
 
@@ -53,7 +53,7 @@ public void OnMapStart()
     char material[PLATFORM_MAX_PATH];
     gCvarMaterial.GetString(material, sizeof(material));
 
-    if (material[0] != '\0' && FileExists(material, true))
+    if (USM_ResolvePath(material, sizeof(material)))
     {
         g_iBeamModel = PrecacheModel(material, true);
         USM_AddMaterialDownloads(material);

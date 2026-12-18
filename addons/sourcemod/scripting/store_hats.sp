@@ -36,7 +36,7 @@ public Plugin myinfo =
     name = "[Umbrella Store] Hats",
     author = "Ayrton09",
     description = "Attached hat model item module for Umbrella Store",
-    version = "1.6.2",
+    version = "1.6.3",
     url = ""
 };
 

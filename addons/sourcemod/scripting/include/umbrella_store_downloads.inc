@@ -33,14 +33,223 @@ static const char g_USM_MaterialKeys[][] =
     "$detail"
 };
 
-stock bool USM_AddDownloadFile(const char[] path, bool logMissing = true)
+// Linux file systems are case sensitive, so "materials/Models/Hat.vmt" in a
+// config does not find "materials/models/hat.vmt" on disk. These caches map
+// lowercase names to the real ones and are rebuilt on every map.
+static StringMap g_USM_CaseDirs;
+static StringMap g_USM_CasePaths;
+static char g_USM_CaseMap[PLATFORM_MAX_PATH];
+static float g_USM_CaseTime;
+
+static void USM_LowerCopy(const char[] input, char[] output, int maxlen)
+{
+    int i = 0;
+    for (; input[i] != '\0' && i < maxlen - 1; i++)
+    {
+        output[i] = CharToLower(input[i]);
+    }
+    output[i] = '\0';
+}
+
+static void USM_CaseCacheCheck()
+{
+    char map[PLATFORM_MAX_PATH];
+    GetCurrentMap(map, sizeof(map));
+    float now = GetGameTime();
+
+    if (g_USM_CasePaths != null && now >= g_USM_CaseTime && StrEqual(map, g_USM_CaseMap))
+    {
+        g_USM_CaseTime = now;
+        return;
+    }
+
+    if (g_USM_CaseDirs != null)
+    {
+        StringMapSnapshot snapshot = g_USM_CaseDirs.Snapshot();
+        char key[PLATFORM_MAX_PATH];
+        for (int i = 0; i < snapshot.Length; i++)
+        {
+            snapshot.GetKey(i, key, sizeof(key));
+            StringMap names;
+            if (g_USM_CaseDirs.GetValue(key, names))
+            {
+                delete names;
+            }
+        }
+        delete snapshot;
+        delete g_USM_CaseDirs;
+    }
+    delete g_USM_CasePaths;
+
+    g_USM_CaseDirs = new StringMap();
+    g_USM_CasePaths = new StringMap();
+    strcopy(g_USM_CaseMap, sizeof(g_USM_CaseMap), map);
+    g_USM_CaseTime = now;
+}
+
+// Finds the entry of directory "dir" (real case, "" for the game folder) whose
+// name matches "name" ignoring case.
+static bool USM_FindDirEntry(const char[] dir, const char[] name, char[] entry, int maxlen)
+{
+    char candidate[PLATFORM_MAX_PATH];
+    if (dir[0] != '\0')
+    {
+        Format(candidate, sizeof(candidate), "%s/%s", dir, name);
+    }
+    else
+    {
+        strcopy(candidate, sizeof(candidate), name);
+    }
+
+    if (FileExists(candidate, false) || DirExists(candidate, false))
+    {
+        strcopy(entry, maxlen, name);
+        return true;
+    }
+
+    char dirKey[PLATFORM_MAX_PATH];
+    strcopy(dirKey, sizeof(dirKey), dir[0] != '\0' ? dir : ".");
+
+    StringMap names;
+    if (!g_USM_CaseDirs.GetValue(dirKey, names))
+    {
+        names = new StringMap();
+        DirectoryListing listing = OpenDirectory(dirKey, false);
+        if (listing != null)
+        {
+            char found[PLATFORM_MAX_PATH], lower[PLATFORM_MAX_PATH];
+            FileType type;
+            while (listing.GetNext(found, sizeof(found), type))
+            {
+                if (StrEqual(found, ".") || StrEqual(found, ".."))
+                {
+                    continue;
+                }
+
+                USM_LowerCopy(found, lower, sizeof(lower));
+                names.SetString(lower, found, false);
+            }
+            delete listing;
+        }
+        g_USM_CaseDirs.SetValue(dirKey, names);
+    }
+
+    char lowerName[PLATFORM_MAX_PATH];
+    USM_LowerCopy(name, lowerName, sizeof(lowerName));
+    return names.GetString(lowerName, entry, maxlen);
+}
+
+static bool USM_WalkPathCase(const char[] path, char[] real, int maxlen)
+{
+    real[0] = '\0';
+
+    char segment[PLATFORM_MAX_PATH], entry[PLATFORM_MAX_PATH];
+    int pos = 0;
+    int length = strlen(path);
+
+    while (pos < length)
+    {
+        int next = FindCharInString(path[pos], '/');
+        int segLength = (next == -1) ? length - pos : next;
+
+        if (segLength > 0)
+        {
+            strcopy(segment, segLength + 1 < sizeof(segment) ? segLength + 1 : sizeof(segment), path[pos]);
+            if (StrEqual(segment, ".") || StrEqual(segment, ".."))
+            {
+                return false;
+            }
+
+            if (!USM_FindDirEntry(real, segment, entry, sizeof(entry)))
+            {
+                return false;
+            }
+
+            if (real[0] != '\0')
+            {
+                Format(real, maxlen, "%s/%s", real, entry);
+            }
+            else
+            {
+                strcopy(real, maxlen, entry);
+            }
+        }
+
+        pos += segLength + 1;
+    }
+
+    return real[0] != '\0' && FileExists(real, false);
+}
+
+// Checks that a game file exists and rewrites "path" with the case it has on
+// disk. Paths that only exist through the game's search paths (VPKs, custom/)
+// are left as they are. Returns whether the file exists.
+stock bool USM_ResolvePath(char[] path, int maxlen)
 {
     if (path[0] == '\0')
     {
         return false;
     }
 
-    if (!FileExists(path, true))
+    ReplaceString(path, maxlen, "\\", "/");
+
+    if (FileExists(path, false))
+    {
+        return true;
+    }
+
+    USM_CaseCacheCheck();
+
+    char lower[PLATFORM_MAX_PATH], real[PLATFORM_MAX_PATH];
+    USM_LowerCopy(path, lower, sizeof(lower));
+
+    if (!g_USM_CasePaths.GetString(lower, real, sizeof(real)))
+    {
+        if (!USM_WalkPathCase(path, real, sizeof(real)))
+        {
+            real[0] = '\0';
+        }
+        g_USM_CasePaths.SetString(lower, real);
+    }
+
+    if (real[0] != '\0')
+    {
+        strcopy(path, maxlen, real);
+        return true;
+    }
+
+    return FileExists(path, true);
+}
+
+// Same as USM_ResolvePath for paths stored without their folder prefix, such as
+// sounds ("sound/" + value) or materials ("materials/" + value).
+stock bool USM_ResolvePrefixedPath(const char[] prefix, char[] value, int maxlen)
+{
+    char full[PLATFORM_MAX_PATH];
+    Format(full, sizeof(full), "%s%s", prefix, value);
+    if (!USM_ResolvePath(full, sizeof(full)))
+    {
+        return false;
+    }
+
+    int prefixLength = strlen(prefix);
+    if (strncmp(full, prefix, prefixLength, false) == 0)
+    {
+        strcopy(value, maxlen, full[prefixLength]);
+    }
+    return true;
+}
+
+stock bool USM_AddDownloadFile(const char[] rawPath, bool logMissing = true)
+{
+    if (rawPath[0] == '\0')
+    {
+        return false;
+    }
+
+    char path[PLATFORM_MAX_PATH];
+    strcopy(path, sizeof(path), rawPath);
+    if (!USM_ResolvePath(path, sizeof(path)))
     {
         if (logMissing)
         {
@@ -338,14 +547,16 @@ stock void USM_AddModelSidecarDownloads(const char[] modelPath)
     }
 }
 
-stock void USM_AddModelDownloads(const char[] modelPath)
+stock void USM_AddModelDownloads(const char[] rawModelPath)
 {
-    if (modelPath[0] == '\0')
+    if (rawModelPath[0] == '\0')
     {
         return;
     }
 
-    if (!FileExists(modelPath, true))
+    char modelPath[PLATFORM_MAX_PATH];
+    strcopy(modelPath, sizeof(modelPath), rawModelPath);
+    if (!USM_ResolvePath(modelPath, sizeof(modelPath)))
     {
         LogError("[Umbrella Store] Missing model asset: %s", modelPath);
         return;
@@ -363,14 +574,16 @@ stock void USM_AddModelDownloads(const char[] modelPath)
     USM_AddModelSidecarDownloads(modelPath);
 }
 
-stock void USM_AddMaterialDownloads(const char[] materialPath)
+stock void USM_AddMaterialDownloads(const char[] rawMaterialPath)
 {
-    if (materialPath[0] == '\0')
+    if (rawMaterialPath[0] == '\0')
     {
         return;
     }
 
-    if (!FileExists(materialPath, true))
+    char materialPath[PLATFORM_MAX_PATH];
+    strcopy(materialPath, sizeof(materialPath), rawMaterialPath);
+    if (!USM_ResolvePath(materialPath, sizeof(materialPath)))
     {
         LogError("[Umbrella Store] Missing material asset: %s", materialPath);
         return;

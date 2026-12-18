@@ -39,7 +39,7 @@ public Plugin myinfo =
     name = "[Umbrella Store] Casino - Jackpot",
     author = "Ayrton09",
     description = "Bote multijugador para Umbrella Store",
-    version = "1.6.2",
+    version = "1.6.3",
     url = ""
 };
 
@@ -508,9 +508,7 @@ void PrecacheConfiguredSound(ConVar cvar)
         return;
     }
 
-    char full[PLATFORM_MAX_PATH];
-    Format(full, sizeof(full), "sound/%s", path);
-    if (FileExists(full, true))
+    if (USM_ResolvePrefixedPath("sound/", path, sizeof(path)))
     {
         PrecacheSound(path, true);
     }
@@ -527,6 +525,7 @@ void EmitConfiguredSound(int client, ConVar cvar)
     cvar.GetString(path, sizeof(path));
     if (path[0] != '\0')
     {
+        USM_ResolvePrefixedPath("sound/", path, sizeof(path));
         EmitSoundToClient(client, path);
     }
 }

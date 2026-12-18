@@ -30,7 +30,7 @@ public Plugin myinfo =
     name = "[Umbrella Store] Laser Sight",
     author = "Ayrton09",
     description = "Scoped sniper laser sight item module for Umbrella Store",
-    version = "1.6.2",
+    version = "1.6.3",
     url = ""
 };
 
@@ -86,8 +86,8 @@ public void OnMapStart()
     gCvarBeamMaterial.GetString(beam, sizeof(beam));
     gCvarDotMaterial.GetString(dot, sizeof(dot));
 
-    g_iLaserBeam = PrecacheLaserMaterial(beam, "laser sight beam");
-    g_iLaserDot = PrecacheLaserMaterial(dot, "laser sight dot");
+    g_iLaserBeam = PrecacheLaserMaterial(beam, sizeof(beam), "laser sight beam");
+    g_iLaserDot = PrecacheLaserMaterial(dot, sizeof(dot), "laser sight dot");
 }
 
 public void OnClientDisconnect(int client)
@@ -113,9 +113,9 @@ void BuildSniperWeaponMap()
     g_mSniperWeapons.SetValue("k98s", 1);
 }
 
-int PrecacheLaserMaterial(const char[] material, const char[] label)
+int PrecacheLaserMaterial(char[] material, int maxlen, const char[] label)
 {
-    if (material[0] == '\0' || !FileExists(material, true))
+    if (!USM_ResolvePath(material, maxlen))
     {
         LogError("[Umbrella Store] Missing %s material: %s", label, material);
         return -1;

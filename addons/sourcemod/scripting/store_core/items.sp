@@ -273,6 +273,79 @@ void StoreCommonItemMetadata(KeyValues kv, StoreItem item)
     StoreConfigStringMetadata(kv, item.id, "plans", "plans");
 }
 
+// Rewrites a path stored in the item metadata with the case it has on disk.
+// "prefix" is the folder the value is relative to when it does not start with it.
+void ResolveItemMetadataPath(const char[] itemId, const char[] key, const char[] prefix)
+{
+    char value[PLATFORM_MAX_PATH], original[PLATFORM_MAX_PATH];
+    if (!GetItemMetadataValue(itemId, key, original, sizeof(original)) || original[0] == '\0')
+    {
+        return;
+    }
+
+    strcopy(value, sizeof(value), original);
+    TrimString(value);
+    if (ResolveAssetPathValue(value, sizeof(value), prefix) && !StrEqual(value, original))
+    {
+        SetItemMetadataValue(itemId, key, value);
+    }
+}
+
+bool ResolveAssetPathValue(char[] value, int maxlen, const char[] prefix)
+{
+    if (value[0] == '\0')
+    {
+        return false;
+    }
+
+    if (prefix[0] == '\0' || strncmp(value, prefix, strlen(prefix), false) == 0)
+    {
+        return USM_ResolvePath(value, maxlen);
+    }
+
+    return USM_ResolvePrefixedPath(prefix, value, maxlen);
+}
+
+void ResolveItemMetadataPaths(const char[] itemId)
+{
+    ResolveItemMetadataPath(itemId, "model", "");
+    ResolveItemMetadataPath(itemId, "arms", "");
+    ResolveItemMetadataPath(itemId, "file", "");
+    ResolveItemMetadataPath(itemId, "material", "materials/");
+    ResolveItemMetadataPath(itemId, "decal", "materials/");
+    ResolveItemMetadataPath(itemId, "sound", "sound/");
+
+    char decals[512];
+    if (!GetItemMetadataValue(itemId, "decals", decals, sizeof(decals)) || decals[0] == '\0')
+    {
+        return;
+    }
+
+    char parts[16][PLATFORM_MAX_PATH];
+    int count = ExplodeString(decals, ";", parts, sizeof(parts), sizeof(parts[]));
+    char resolved[512];
+    for (int i = 0; i < count; i++)
+    {
+        TrimString(parts[i]);
+        if (parts[i][0] == '\0')
+        {
+            continue;
+        }
+
+        ResolveAssetPathValue(parts[i], sizeof(parts[]), "materials/");
+        if (resolved[0] != '\0')
+        {
+            StrCat(resolved, sizeof(resolved), ";");
+        }
+        StrCat(resolved, sizeof(resolved), parts[i]);
+    }
+
+    if (!StrEqual(resolved, decals))
+    {
+        SetItemMetadataValue(itemId, "decals", resolved);
+    }
+}
+
 bool GetItemMetadataValue(const char[] itemId, const char[] key, char[] value, int maxlen)
 {
     value[0] = '\0';
@@ -592,6 +665,9 @@ bool LoadItemsConfigFile(const char[] path, int &loadedSkins, int &loadedTags, i
         kv.GetString("rarity", item.rarity, sizeof(item.rarity), "common");
         kv.GetString("model", item.szModel, sizeof(item.szModel), "");
         kv.GetString("arms", item.szArms, sizeof(item.szArms), "");
+        // Use the case the files have on disk (Linux servers are case sensitive).
+        USM_ResolvePath(item.szModel, sizeof(item.szModel));
+        USM_ResolvePath(item.szArms, sizeof(item.szArms));
         kv.GetString("value", item.szValue, sizeof(item.szValue), "");
         kv.GetString("metadata", item.metadata, sizeof(item.metadata), "");
         kv.GetString("requires_item", item.requires_item, sizeof(item.requires_item), "");
@@ -671,6 +747,7 @@ bool LoadItemsConfigFile(const char[] path, int &loadedSkins, int &loadedTags, i
         }
 
         StoreCommonItemMetadata(kv, item);
+        ResolveItemMetadataPaths(item.id);
 
         if (StrEqual(item.type, "skin"))
         {

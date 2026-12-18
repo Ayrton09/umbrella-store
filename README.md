@@ -163,7 +163,7 @@ Quests also support `reward_item`, `repeatable`, `max_completions`, `requires_qu
 
 | Command | Description |
 | --- | --- |
-| `!store` / `!tienda` | Open the store menu |
+| `!store` / `!shop` / `!tienda` | Open the store menu |
 | `!inv` / `!inventory` / `!inventario` | Open your inventory |
 | `!credits` / `!creditos` | Show your credit balance |
 | `!gift` / `!regalar` | Gift an item or credits to another player |

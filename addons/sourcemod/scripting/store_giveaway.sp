@@ -4,6 +4,7 @@
 #include <sourcemod>
 #include <sdktools>
 #include <umbrella_store>
+#include <umbrella_store_downloads>
 #include <multicolors>
 
 #define US_CHAT_TAG " {green}[Umbrella Store]{default}"
@@ -14,7 +15,7 @@ public Plugin myinfo =
     name = "[Umbrella Store] Giveaway",
     author = "Ayrton09",
     description = "Giveaway global con animacion HUD para Umbrella Store",
-    version = "1.6.2",
+    version = "1.6.3",
     url = ""
 };
 
@@ -702,7 +703,7 @@ int ResolveFinalWinner()
     return g_iWinnerClient;
 }
 
-void PrecacheIfValid(const char[] path)
+void PrecacheIfValid(char[] path, int maxlen)
 {
     if (path[0] == '\0')
     {
@@ -711,9 +712,7 @@ void PrecacheIfValid(const char[] path)
 
     // Verify the asset exists (under sound/) before precaching, matching the
     // behaviour of the other sound modules and surfacing missing-file config.
-    char fullPath[PLATFORM_MAX_PATH];
-    Format(fullPath, sizeof(fullPath), "sound/%s", path);
-    if (!FileExists(fullPath, true))
+    if (!USM_ResolvePrefixedPath("sound/", path, maxlen))
     {
         LogError("[Umbrella Store] Giveaway sound not found: %s", path);
         return;
@@ -728,23 +727,27 @@ void PrecacheGiveawaySounds()
 
     gCvarRollSound.GetString(soundPath, sizeof(soundPath));
     TrimString(soundPath);
-    PrecacheIfValid(soundPath);
+    PrecacheIfValid(soundPath, sizeof(soundPath));
 
     gCvarSlowRollSound.GetString(soundPath, sizeof(soundPath));
     TrimString(soundPath);
-    PrecacheIfValid(soundPath);
+    PrecacheIfValid(soundPath, sizeof(soundPath));
 
     gCvarWinnerSound.GetString(soundPath, sizeof(soundPath));
     TrimString(soundPath);
-    PrecacheIfValid(soundPath);
+    PrecacheIfValid(soundPath, sizeof(soundPath));
 }
 
-void EmitGiveawaySoundToAll(const char[] sample, float volume)
+void EmitGiveawaySoundToAll(const char[] rawSample, float volume)
 {
-    if (!gCvarSoundEnable.BoolValue || sample[0] == '\0')
+    if (!gCvarSoundEnable.BoolValue || rawSample[0] == '\0')
     {
         return;
     }
+
+    char sample[PLATFORM_MAX_PATH];
+    strcopy(sample, sizeof(sample), rawSample);
+    USM_ResolvePrefixedPath("sound/", sample, sizeof(sample));
 
     for (int client = 1; client <= MaxClients; client++)
     {
