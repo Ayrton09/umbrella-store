@@ -4,6 +4,7 @@
 #include <sourcemod>
 #include <dbi>
 #include <umbrella_store>
+#include <umbrella_store_steamid>
 #include <multicolors>
 
 #define US_CHAT_TAG " {green}[Umbrella Store]{default}"
@@ -38,7 +39,7 @@ public Plugin myinfo =
     name = "[Umbrella Store] Daily Reward",
     author = "Ayrton09",
     description = "Daily reward module for Umbrella Store",
-    version = "1.6.4"
+    version = "1.6.5"
 };
 
 public void OnPluginStart()
@@ -350,13 +351,7 @@ void LogDailyError(const char[] where, const char[] error)
 
 bool GetClientSteamIdSafe(int client, char[] steamid, int maxlen)
 {
-    if (!GetClientAuthId(client, AuthId_Steam2, steamid, maxlen))
-    {
-        steamid[0] = '\0';
-        return false;
-    }
-
-    return true;
+    return USM_GetClientSteamId(client, steamid, maxlen);
 }
 
 bool EscapeStringSafe(const char[] input, char[] output, int maxlen)

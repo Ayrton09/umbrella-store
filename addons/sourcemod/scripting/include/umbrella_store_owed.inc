@@ -5,6 +5,7 @@
 
 #include <sourcemod>
 #include <umbrella_store>
+#include <umbrella_store_steamid>
 
 // Credits a casino module owes a player but could not grant (store core
 // unavailable, SQL error, credit cap). Every obligation is stored as its own row
@@ -208,7 +209,7 @@ stock bool USM_Owe(int client, int amount, const char[] context)
 
     UsmOwedEntry entry;
     if (client < 1 || client > MaxClients || !IsClientConnected(client) || IsFakeClient(client)
-        || !GetClientAuthId(client, AuthId_Steam2, entry.steamid, sizeof(entry.steamid)))
+        || !USM_GetClientSteamId(client, entry.steamid, sizeof(entry.steamid)))
     {
         LogError("[Umbrella Store] %s could not record %d owed credits for client %d (%s): no SteamID.", g_szUsmOwedModule, amount, client, context);
         return false;
@@ -338,7 +339,7 @@ stock void USM_Owed_SettleAll()
     for (int client = 1; client <= MaxClients; client++)
     {
         if (!IsClientConnected(client) || IsFakeClient(client)
-            || !GetClientAuthId(client, AuthId_Steam2, steamid, sizeof(steamid))
+            || !USM_GetClientSteamId(client, steamid, sizeof(steamid))
             || !US_DB_Escape(steamid, safeSteamId, sizeof(safeSteamId)))
         {
             continue;
@@ -387,7 +388,7 @@ public void USM_Owed_OnRows(Database db, DBResultSet results, const char[] error
     char steamid[32];
     for (int client = 1; client <= MaxClients; client++)
     {
-        if (IsClientConnected(client) && !IsFakeClient(client) && GetClientAuthId(client, AuthId_Steam2, steamid, sizeof(steamid)))
+        if (IsClientConnected(client) && !IsFakeClient(client) && USM_GetClientSteamId(client, steamid, sizeof(steamid)))
         {
             online.SetValue(steamid, client);
         }

@@ -120,13 +120,7 @@ void LogStoreError(const char[] where, const char[] error)
 
 bool GetClientSteamIdSafe(int client, char[] steamid, int maxlen)
 {
-    if (!GetClientAuthId(client, AuthId_Steam2, steamid, maxlen))
-    {
-        steamid[0] = '\0';
-        return false;
-    }
-
-    return true;
+    return USM_GetClientSteamId(client, steamid, maxlen);
 }
 
 // Any connected player whose data is loaded, in game or not: a player can

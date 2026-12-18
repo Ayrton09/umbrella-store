@@ -321,6 +321,30 @@ stock bool USM_ReadFileStringUntilNull(File file, char[] buffer, int maxlen)
     return written > 0;
 }
 
+static const char g_USM_StockPlayerTextures[][] =
+{
+    "ct_gign",
+    "ct_gsg9",
+    "ct_sas",
+    "ct_urban",
+    "t_arctic",
+    "t_guerilla",
+    "t_leet",
+    "t_phoenix"
+};
+
+stock bool USM_IsStockPlayerTexture(const char[] name)
+{
+    for (int i = 0; i < sizeof(g_USM_StockPlayerTextures); i++)
+    {
+        if (StrEqual(name, g_USM_StockPlayerTextures[i], false))
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
 stock int USM_ParseModelMaterialFiles(const char[] modelPath, char materials[][PLATFORM_MAX_PATH], int maxMaterials, int maxlen)
 {
     if (maxMaterials <= 0 || maxlen <= 0)
@@ -448,14 +472,24 @@ stock int USM_ParseModelMaterialFiles(const char[] modelPath, char materials[][P
         // Fall back to the first folder, so a material missing everywhere is
         // still reported with a real path.
         Format(materials[count], maxlen, "materials/%s%s.vmt", materialDirs[0], materialName);
+        bool found = false;
         for (int d = 0; d < dirCount; d++)
         {
             Format(candidate, sizeof(candidate), "materials/%s%s.vmt", materialDirs[d], materialName);
             if (USM_ResolvePath(candidate, sizeof(candidate)))
             {
                 strcopy(materials[count], maxlen, candidate);
+                found = true;
                 break;
             }
+        }
+
+        // Player models ported from a stock one often keep a reference to the
+        // stock texture (t_arctic, ct_urban...) that no mesh uses. When it is
+        // found it is still sent; when it is missing it is not worth a warning.
+        if (!found && USM_IsStockPlayerTexture(materialName))
+        {
+            continue;
         }
         count++;
     }

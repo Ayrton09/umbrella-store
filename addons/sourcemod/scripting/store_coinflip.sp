@@ -24,7 +24,7 @@ public Plugin myinfo =
     name        = "[Umbrella Store] Casino - Coinflip",
     author      = "Ayrton09",
     description = "Coinflip contra la casa y versus jugador para Umbrella Store",
-    version     = "1.6.4",
+    version     = "1.6.5",
     url         = ""
 };
 
