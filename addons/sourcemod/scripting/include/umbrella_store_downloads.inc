@@ -10,6 +10,7 @@
 #include <sdktools>
 
 #define USM_MAX_MODEL_MATERIALS 64
+#define USM_MAX_MODEL_MATERIAL_DIRS 8
 
 static const char g_USM_ModelExts[][] =
 {
@@ -32,6 +33,24 @@ static const char g_USM_MaterialKeys[][] =
     "$selfillummask",
     "$detail"
 };
+
+// A missing asset is logged once, not again on every map change.
+static StringMap g_USM_LoggedMissing;
+
+stock void USM_LogMissingAsset(const char[] kind, const char[] path)
+{
+    if (g_USM_LoggedMissing == null)
+    {
+        g_USM_LoggedMissing = new StringMap();
+    }
+
+    if (!g_USM_LoggedMissing.SetValue(path, true, false))
+    {
+        return;
+    }
+
+    LogError("[Umbrella Store] Missing %s asset: %s", kind, path);
+}
 
 // Linux file systems are case sensitive, so "materials/Models/Hat.vmt" in a
 // config does not find "materials/models/hat.vmt" on disk. These caches map
@@ -253,7 +272,7 @@ stock bool USM_AddDownloadFile(const char[] rawPath, bool logMissing = true)
     {
         if (logMissing)
         {
-            LogError("[Umbrella Store] Missing download asset: %s", path);
+            USM_LogMissingAsset("download", path);
         }
         return false;
     }
@@ -371,31 +390,43 @@ stock int USM_ParseModelMaterialFiles(const char[] modelPath, char materials[][P
         textureCount = maxTextures;
     }
 
-    int dirStringOffset;
-    char materialDir[PLATFORM_MAX_PATH];
-    materialDir[0] = '\0';
-
-    FileSeek(file, textureDirOffset, SEEK_SET);
-    ReadFileCell(file, dirStringOffset, 4);
-    if (dirStringOffset > 0)
+    // A model can list several material folders ($cdmaterials). The engine
+    // looks for every texture in each of them, in order, so use the first
+    // folder where the material exists.
+    char materialDirs[USM_MAX_MODEL_MATERIAL_DIRS][PLATFORM_MAX_PATH];
+    int dirCount = 0;
+    for (int d = 0; d < textureDirCount && dirCount < USM_MAX_MODEL_MATERIAL_DIRS; d++)
     {
+        int dirStringOffset;
+        FileSeek(file, textureDirOffset + (d * 4), SEEK_SET);
+        if (!ReadFileCell(file, dirStringOffset, 4) || dirStringOffset <= 0 || dirStringOffset >= fileSize)
+        {
+            continue;
+        }
+
         FileSeek(file, dirStringOffset, SEEK_SET);
-        USM_ReadFileStringUntilNull(file, materialDir, sizeof(materialDir));
+        USM_ReadFileStringUntilNull(file, materialDirs[dirCount], sizeof(materialDirs[]));
+        ReplaceString(materialDirs[dirCount], sizeof(materialDirs[]), "\\", "/");
+
+        // The stored directory does not always carry a trailing separator, and
+        // the paths below concatenate it directly with the material name.
+        int dirLength = strlen(materialDirs[dirCount]);
+        if (dirLength > 0 && materialDirs[dirCount][dirLength - 1] != '/' && dirLength + 1 < sizeof(materialDirs[]))
+        {
+            materialDirs[dirCount][dirLength] = '/';
+            materialDirs[dirCount][dirLength + 1] = '\0';
+        }
+        dirCount++;
     }
 
-    ReplaceString(materialDir, sizeof(materialDir), "\\", "/");
-
-    // The stored directory does not always carry a trailing separator, and the
-    // paths below concatenate it directly with the material name.
-    int dirLength = strlen(materialDir);
-    if (dirLength > 0 && materialDir[dirLength - 1] != '/' && dirLength + 1 < sizeof(materialDir))
+    if (dirCount == 0)
     {
-        materialDir[dirLength] = '/';
-        materialDir[dirLength + 1] = '\0';
+        materialDirs[0][0] = '\0';
+        dirCount = 1;
     }
 
     int count = 0;
-    char materialName[PLATFORM_MAX_PATH];
+    char materialName[PLATFORM_MAX_PATH], candidate[PLATFORM_MAX_PATH];
     for (int i = 0; i < textureCount && count < maxMaterials; i++)
     {
         int nameOffset;
@@ -413,7 +444,19 @@ stock int USM_ParseModelMaterialFiles(const char[] modelPath, char materials[][P
         }
 
         ReplaceString(materialName, sizeof(materialName), "\\", "/");
-        Format(materials[count], maxlen, "materials/%s%s.vmt", materialDir, materialName);
+
+        // Fall back to the first folder, so a material missing everywhere is
+        // still reported with a real path.
+        Format(materials[count], maxlen, "materials/%s%s.vmt", materialDirs[0], materialName);
+        for (int d = 0; d < dirCount; d++)
+        {
+            Format(candidate, sizeof(candidate), "materials/%s%s.vmt", materialDirs[d], materialName);
+            if (USM_ResolvePath(candidate, sizeof(candidate)))
+            {
+                strcopy(materials[count], maxlen, candidate);
+                break;
+            }
+        }
         count++;
     }
 
@@ -558,7 +601,7 @@ stock void USM_AddModelDownloads(const char[] rawModelPath)
     strcopy(modelPath, sizeof(modelPath), rawModelPath);
     if (!USM_ResolvePath(modelPath, sizeof(modelPath)))
     {
-        LogError("[Umbrella Store] Missing model asset: %s", modelPath);
+        USM_LogMissingAsset("model", modelPath);
         return;
     }
 
@@ -585,7 +628,7 @@ stock void USM_AddMaterialDownloads(const char[] rawMaterialPath)
     strcopy(materialPath, sizeof(materialPath), rawMaterialPath);
     if (!USM_ResolvePath(materialPath, sizeof(materialPath)))
     {
-        LogError("[Umbrella Store] Missing material asset: %s", materialPath);
+        USM_LogMissingAsset("material", materialPath);
         return;
     }
 

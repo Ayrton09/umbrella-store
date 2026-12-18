@@ -360,7 +360,7 @@ public Plugin myinfo =
     name = "[Umbrella Store] Core",
     author = "Ayrton09",
     description = "Core store module for Umbrella Store",
-    version = "1.6.3",
+    version = "1.6.4",
     url = ""
 };
 
