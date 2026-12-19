@@ -22,7 +22,7 @@ public Plugin myinfo =
     name = "[Umbrella Store] Paintball",
     author = "Ayrton09",
     description = "Bullet impact decal item module for Umbrella Store",
-    version = "1.6.5",
+    version = "1.6.6",
     url = ""
 };
 
@@ -36,9 +36,22 @@ public void OnPluginStart()
 
     g_hHideCookie = new Cookie("umbrella_store_hide_paintball", "Hide Umbrella Store paintball decals", CookieAccess_Private);
 
-    US_RegisterItemType("paintball", "paintball", true, true);
+    RegisterStoreItemTypes();
     RegConsoleCmd("sm_hidepaintball", Command_HidePaintball);
     HookEvent("bullet_impact", Event_BulletImpact, EventHookMode_Post);
+}
+
+public void OnLibraryAdded(const char[] name)
+{
+    if (StrEqual(name, "umbrella_store"))
+    {
+        RegisterStoreItemTypes();
+    }
+}
+
+void RegisterStoreItemTypes()
+{
+    US_RegisterItemType("paintball", "paintball", true, true);
 }
 
 public void OnMapStart()

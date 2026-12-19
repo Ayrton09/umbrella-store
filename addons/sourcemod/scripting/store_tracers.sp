@@ -25,7 +25,7 @@ public Plugin myinfo =
     name = "[Umbrella Store] Tracers",
     author = "Ayrton09",
     description = "Bullet tracer item module for Umbrella Store",
-    version = "1.6.5",
+    version = "1.6.6",
     url = ""
 };
 
@@ -42,10 +42,23 @@ public void OnPluginStart()
 
     g_hHideCookie = new Cookie("umbrella_store_hide_tracers", "Hide Umbrella Store tracers", CookieAccess_Private);
 
-    US_RegisterItemType("tracer", "tracers", true, true);
+    RegisterStoreItemTypes();
     RegConsoleCmd("sm_hidetracer", Command_HideTracer);
     RegConsoleCmd("sm_hidetracers", Command_HideTracer);
     HookEvent("bullet_impact", Event_BulletImpact, EventHookMode_Post);
+}
+
+public void OnLibraryAdded(const char[] name)
+{
+    if (StrEqual(name, "umbrella_store"))
+    {
+        RegisterStoreItemTypes();
+    }
+}
+
+void RegisterStoreItemTypes()
+{
+    US_RegisterItemType("tracer", "tracers", true, true);
 }
 
 public void OnMapStart()

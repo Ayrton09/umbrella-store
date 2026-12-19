@@ -37,7 +37,7 @@ public Plugin myinfo =
     name = "[Umbrella Store] Particles",
     author = "Ayrton09",
     description = "Aura, trail, spawn, kill, and hit particle item module for Umbrella Store",
-    version = "1.6.5",
+    version = "1.6.6",
     url = ""
 };
 
@@ -53,7 +53,7 @@ public void OnPluginStart()
 
     g_hHideCookie = new Cookie("umbrella_store_hide_particles", "Hide Umbrella Store particles", CookieAccess_Private);
 
-    US_RegisterItemType("particle", "particles", true, false);
+    RegisterStoreItemTypes();
     RegConsoleCmd("sm_hideparticle", Command_HideParticles);
     RegConsoleCmd("sm_hideparticles", Command_HideParticles);
 
@@ -62,6 +62,19 @@ public void OnPluginStart()
     HookEvent("player_spawn", Event_PlayerSpawn, EventHookMode_Post);
     HookEvent("bullet_impact", Event_BulletImpact, EventHookMode_Post);
     HookEvent("player_team", Event_PlayerTeam, EventHookMode_Post);
+}
+
+public void OnLibraryAdded(const char[] name)
+{
+    if (StrEqual(name, "umbrella_store"))
+    {
+        RegisterStoreItemTypes();
+    }
+}
+
+void RegisterStoreItemTypes()
+{
+    US_RegisterItemType("particle", "particles", true, false);
 }
 
 public void OnMapStart()

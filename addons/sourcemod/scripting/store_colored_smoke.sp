@@ -14,7 +14,7 @@ public Plugin myinfo =
     name = "[Umbrella Store] Colored Smoke",
     author = "Ayrton09",
     description = "Colored smoke grenade item module for Umbrella Store",
-    version = "1.6.5",
+    version = "1.6.6",
     url = ""
 };
 
@@ -27,9 +27,22 @@ public void OnPluginStart()
     gCvarEnabled.AddChangeHook(Cvar_EnabledChanged);
     AutoExecConfig(true, "umbrella_store_colored_smoke");
 
+    RegisterStoreItemTypes();
+    HookEvent("smokegrenade_detonate", Event_SmokeDetonate, EventHookMode_Pre);
+}
+
+public void OnLibraryAdded(const char[] name)
+{
+    if (StrEqual(name, "umbrella_store"))
+    {
+        RegisterStoreItemTypes();
+    }
+}
+
+void RegisterStoreItemTypes()
+{
     US_RegisterItemType("coloredsmoke", "colored_smoke", true, true);
     US_RegisterItemType("ColoredSmoke", "colored_smoke", true, true);
-    HookEvent("smokegrenade_detonate", Event_SmokeDetonate, EventHookMode_Pre);
 }
 
 public void OnMapStart()

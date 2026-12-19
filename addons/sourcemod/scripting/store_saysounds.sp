@@ -26,7 +26,7 @@ public Plugin myinfo =
     name = "[Umbrella Store] Say Sounds",
     author = "Ayrton09",
     description = "Chat-triggered sound item module for Umbrella Store",
-    version = "1.6.5",
+    version = "1.6.6",
     url = ""
 };
 
@@ -43,9 +43,22 @@ public void OnPluginStart()
     gCvarDefaultVolume = CreateConVar("umbrella_store_saysounds_default_volume", "0.8", "Default say sound volume.", FCVAR_NONE, true, 0.05, true, 1.0);
     AutoExecConfig(true, "umbrella_store_saysounds");
 
-    US_RegisterItemType("saysound", "say_sounds", false, false);
+    RegisterStoreItemTypes();
     HookEvent("player_say", Event_PlayerSay, EventHookMode_Post);
     HookEvent("round_start", Event_RoundStart, EventHookMode_PostNoCopy);
+}
+
+public void OnLibraryAdded(const char[] name)
+{
+    if (StrEqual(name, "umbrella_store"))
+    {
+        RegisterStoreItemTypes();
+    }
+}
+
+void RegisterStoreItemTypes()
+{
+    US_RegisterItemType("saysound", "say_sounds", false, false);
 }
 
 public void OnMapStart()

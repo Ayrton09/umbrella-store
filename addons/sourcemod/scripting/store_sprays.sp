@@ -19,7 +19,7 @@ public Plugin myinfo =
     name = "[Umbrella Store] Sprays",
     author = "Ayrton09",
     description = "Custom wall spray item module for Umbrella Store",
-    version = "1.6.5",
+    version = "1.6.6",
     url = ""
 };
 
@@ -30,6 +30,19 @@ public void OnPluginStart()
     gCvarDistance = CreateConVar("umbrella_store_sprays_distance", "115.0", "Maximum distance from player eye to spray surface.", FCVAR_NONE, true, 1.0);
     AutoExecConfig(true, "umbrella_store_sprays");
 
+    RegisterStoreItemTypes();
+}
+
+public void OnLibraryAdded(const char[] name)
+{
+    if (StrEqual(name, "umbrella_store"))
+    {
+        RegisterStoreItemTypes();
+    }
+}
+
+void RegisterStoreItemTypes()
+{
     US_RegisterItemType("spray", "sprays", true, true);
 }
 

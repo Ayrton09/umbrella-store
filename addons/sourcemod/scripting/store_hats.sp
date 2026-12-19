@@ -36,7 +36,7 @@ public Plugin myinfo =
     name = "[Umbrella Store] Hats",
     author = "Ayrton09",
     description = "Attached hat model item module for Umbrella Store",
-    version = "1.6.5",
+    version = "1.6.6",
     url = ""
 };
 
@@ -52,12 +52,25 @@ public void OnPluginStart()
     gCvarDefaultCT = CreateConVar("umbrella_store_hats_default_ct", "models/player/ct_urban.mdl", "Counter-Terrorist model used by umbrella_store_hats_model_override.");
     AutoExecConfig(true, "umbrella_store_hats");
 
-    US_RegisterItemType("hat", "hats", true, false);
+    RegisterStoreItemTypes();
     HookEvent("player_spawn", Event_PlayerSpawn, EventHookMode_Post);
     HookEvent("player_death", Event_PlayerRemove, EventHookMode_Post);
     HookEvent("player_team", Event_PlayerRemove, EventHookMode_Post);
 
     ResetHatRefs();
+}
+
+public void OnLibraryAdded(const char[] name)
+{
+    if (StrEqual(name, "umbrella_store"))
+    {
+        RegisterStoreItemTypes();
+    }
+}
+
+void RegisterStoreItemTypes()
+{
+    US_RegisterItemType("hat", "hats", true, false);
 }
 
 public void OnMapStart()

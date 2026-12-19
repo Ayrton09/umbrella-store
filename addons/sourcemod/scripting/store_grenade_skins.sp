@@ -14,7 +14,7 @@ public Plugin myinfo =
     name = "[Umbrella Store] Grenade Skins",
     author = "Ayrton09",
     description = "Grenade projectile model item module for Umbrella Store",
-    version = "1.6.5",
+    version = "1.6.6",
     url = ""
 };
 
@@ -25,6 +25,19 @@ public void OnPluginStart()
     gCvarEnabled = CreateConVar("umbrella_store_grenade_skins_enabled", "1", "Enable Umbrella Store grenade skins.", FCVAR_NONE, true, 0.0, true, 1.0);
     AutoExecConfig(true, "umbrella_store_grenade_skins");
 
+    RegisterStoreItemTypes();
+}
+
+public void OnLibraryAdded(const char[] name)
+{
+    if (StrEqual(name, "umbrella_store"))
+    {
+        RegisterStoreItemTypes();
+    }
+}
+
+void RegisterStoreItemTypes()
+{
     US_RegisterItemType("grenadeskin", "grenade_skins", true, false);
 }
 

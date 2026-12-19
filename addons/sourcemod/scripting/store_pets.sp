@@ -37,7 +37,7 @@ public Plugin myinfo =
     name = "[Umbrella Store] Pets",
     author = "Ayrton09",
     description = "Pet model item module for Umbrella Store",
-    version = "1.6.5",
+    version = "1.6.6",
     url = ""
 };
 
@@ -53,13 +53,26 @@ public void OnPluginStart()
 
     g_hHideCookie = new Cookie("umbrella_store_hide_pets", "Hide Umbrella Store pets", CookieAccess_Private);
 
-    US_RegisterItemType("pet", "pets", true, true);
+    RegisterStoreItemTypes();
     RegConsoleCmd("sm_hidepet", Command_HidePet);
     RegConsoleCmd("sm_hidepets", Command_HidePet);
 
     HookEvent("player_spawn", Event_PlayerSpawn, EventHookMode_Post);
     HookEvent("player_death", Event_PlayerDeath, EventHookMode_Post);
     HookEvent("player_team", Event_PlayerTeam, EventHookMode_Post);
+}
+
+public void OnLibraryAdded(const char[] name)
+{
+    if (StrEqual(name, "umbrella_store"))
+    {
+        RegisterStoreItemTypes();
+    }
+}
+
+void RegisterStoreItemTypes()
+{
+    US_RegisterItemType("pet", "pets", true, true);
 }
 
 public void OnMapStart()

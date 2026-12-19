@@ -20,7 +20,7 @@ public Plugin myinfo =
     name = "[Umbrella Store] Trails",
     author = "Ayrton09",
     description = "Player sprite trail item module for Umbrella Store",
-    version = "1.6.5",
+    version = "1.6.6",
     url = ""
 };
 
@@ -35,13 +35,26 @@ public void OnPluginStart()
 
     g_hHideCookie = new Cookie("umbrella_store_hide_trails", "Hide Umbrella Store trails", CookieAccess_Private);
 
-    US_RegisterItemType("trail", "trails", true, true);
+    RegisterStoreItemTypes();
     RegConsoleCmd("sm_hidetrail", Command_HideTrail);
     RegConsoleCmd("sm_hidetrails", Command_HideTrail);
 
     HookEvent("player_spawn", Event_PlayerSpawn, EventHookMode_Post);
     HookEvent("player_death", Event_PlayerDeath, EventHookMode_Post);
     HookEvent("player_team", Event_PlayerTeam, EventHookMode_Post);
+}
+
+public void OnLibraryAdded(const char[] name)
+{
+    if (StrEqual(name, "umbrella_store"))
+    {
+        RegisterStoreItemTypes();
+    }
+}
+
+void RegisterStoreItemTypes()
+{
+    US_RegisterItemType("trail", "trails", true, true);
 }
 
 public void OnMapStart()

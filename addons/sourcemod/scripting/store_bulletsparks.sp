@@ -23,7 +23,7 @@ public Plugin myinfo =
     name = "[Umbrella Store] Bullet Sparks",
     author = "Ayrton09",
     description = "Bullet spark impact item module for Umbrella Store",
-    version = "1.6.5",
+    version = "1.6.6",
     url = ""
 };
 
@@ -41,10 +41,23 @@ public void OnPluginStart()
 
     g_hHideCookie = new Cookie("umbrella_store_hide_bulletsparks", "Hide Umbrella Store bullet sparks", CookieAccess_Private);
 
-    US_RegisterItemType("bulletsparks", "bullet_sparks", true, true);
+    RegisterStoreItemTypes();
     RegConsoleCmd("sm_hidebulletspark", Command_HideBulletSparks);
     RegConsoleCmd("sm_hidebulletsparks", Command_HideBulletSparks);
     HookEvent("bullet_impact", Event_BulletImpact, EventHookMode_Post);
+}
+
+public void OnLibraryAdded(const char[] name)
+{
+    if (StrEqual(name, "umbrella_store"))
+    {
+        RegisterStoreItemTypes();
+    }
+}
+
+void RegisterStoreItemTypes()
+{
+    US_RegisterItemType("bulletsparks", "bullet_sparks", true, true);
 }
 
 public void OnClientDisconnect(int client)

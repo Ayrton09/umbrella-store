@@ -15,7 +15,7 @@ public Plugin myinfo =
     name = "[Umbrella Store] Grenade Trails",
     author = "Ayrton09",
     description = "Grenade projectile trail item module for Umbrella Store",
-    version = "1.6.5",
+    version = "1.6.6",
     url = ""
 };
 
@@ -27,6 +27,19 @@ public void OnPluginStart()
     gCvarLife = CreateConVar("umbrella_store_grenade_trails_life", "2.0", "Grenade trail lifetime in seconds.", FCVAR_NONE, true, 0.1, true, 10.0);
     AutoExecConfig(true, "umbrella_store_grenade_trails");
 
+    RegisterStoreItemTypes();
+}
+
+public void OnLibraryAdded(const char[] name)
+{
+    if (StrEqual(name, "umbrella_store"))
+    {
+        RegisterStoreItemTypes();
+    }
+}
+
+void RegisterStoreItemTypes()
+{
     US_RegisterItemType("grenadetrail", "grenade_trails", true, true);
 }
 

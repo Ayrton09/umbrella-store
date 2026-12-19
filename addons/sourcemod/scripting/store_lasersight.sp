@@ -30,7 +30,7 @@ public Plugin myinfo =
     name = "[Umbrella Store] Laser Sight",
     author = "Ayrton09",
     description = "Scoped sniper laser sight item module for Umbrella Store",
-    version = "1.6.5",
+    version = "1.6.6",
     url = ""
 };
 
@@ -52,8 +52,21 @@ public void OnPluginStart()
     RegConsoleCmd("sm_hidelaser", Command_HideLaser);
     RegConsoleCmd("sm_hidelasersight", Command_HideLaser);
 
-    US_RegisterItemType("lasersight", "laser_sights", true, true);
+    RegisterStoreItemTypes();
     BuildSniperWeaponMap();
+}
+
+public void OnLibraryAdded(const char[] name)
+{
+    if (StrEqual(name, "umbrella_store"))
+    {
+        RegisterStoreItemTypes();
+    }
+}
+
+void RegisterStoreItemTypes()
+{
+    US_RegisterItemType("lasersight", "laser_sights", true, true);
 }
 
 public void OnClientCookiesCached(int client)
