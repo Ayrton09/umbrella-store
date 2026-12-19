@@ -36,7 +36,7 @@ public Plugin myinfo =
     name = "[Umbrella Store] Hats",
     author = "Ayrton09",
     description = "Attached hat model item module for Umbrella Store",
-    version = "1.6.6",
+    version = "1.6.7",
     url = ""
 };
 
@@ -430,7 +430,8 @@ bool EnsureHatAttachment(int client, const char[] attachment)
 
     char current[PLATFORM_MAX_PATH];
     GetClientModel(client, current, sizeof(current));
-    if (!IsStockPlayerModel(current))
+    // A map can swap the model through modelindex and leave the name as is.
+    if (!IsStockPlayerModel(current) || PrecacheModel(current, true) != GetEntProp(client, Prop_Send, "m_nModelIndex"))
     {
         return false;
     }

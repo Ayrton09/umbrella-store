@@ -76,6 +76,8 @@ void ResetClientData(int client, bool clearInventory)
     g_fNextPreview[client] = 0.0;
     g_fNextEquipTime[client] = 0.0;
     g_szDefaultPlayerModel[client][0] = '\0';
+    g_bStoreSkinApplied[client] = false;
+    g_iSpawnModelIndex[client] = 0;
 
     if (g_hCreditNotifyTimer[client] != null)
     {

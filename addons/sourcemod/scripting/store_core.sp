@@ -221,6 +221,8 @@ int g_iTradeTargetInvVersion[MAXPLAYERS + 1] = {0, ...};
 float g_fNextPreview[MAXPLAYERS + 1] = {0.0, ...};
 float g_fNextEquipTime[MAXPLAYERS + 1] = {0.0, ...};
 char g_szDefaultPlayerModel[MAXPLAYERS + 1][PLATFORM_MAX_PATH];
+bool g_bStoreSkinApplied[MAXPLAYERS + 1];
+int g_iSpawnModelIndex[MAXPLAYERS + 1];
 
 ConVar gCvarDatabase;
 ConVar gCvarStoreEnabled;
@@ -361,7 +363,7 @@ public Plugin myinfo =
     name = "[Umbrella Store] Core",
     author = "Ayrton09",
     description = "Core store module for Umbrella Store",
-    version = "1.6.6",
+    version = "1.6.7",
     url = ""
 };
 

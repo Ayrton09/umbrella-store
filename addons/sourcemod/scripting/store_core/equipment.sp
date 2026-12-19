@@ -189,12 +189,16 @@ bool ShouldUnequipSameCategory(StoreItem targetItem, StoreItem otherItem)
     return false;
 }
 
+// Only undoes a model the store set. A model set by the map or another
+// plugin is left alone.
 void ResetPlayerModelToDefault(int client)
 {
-    if (!IsValidHumanClient(client) || !IsPlayerAlive(client))
+    if (!IsValidHumanClient(client) || !IsPlayerAlive(client) || !g_bStoreSkinApplied[client])
     {
         return;
     }
+
+    g_bStoreSkinApplied[client] = false;
 
     if (GetFeatureStatus(FeatureType_Native, "CS_UpdateClientModel") == FeatureStatus_Available)
     {
@@ -288,8 +292,6 @@ void ApplyPlayerSkin(int client)
         return;
     }
 
-    ResetPlayerModelToDefault(client);
-
     int team = GetClientTeam(client);
     InventoryItem inv;
     StoreItem item;
@@ -315,11 +317,14 @@ void ApplyPlayerSkin(int client)
         if (item.szModel[0] == '\0' || !FileExists(item.szModel, true))
         {
             LogError("%s Skin equipada inválida para %N: %s", STORE_LOG_PREFIX, client, item.id);
+            ResetPlayerModelToDefault(client);
             return;
         }
 
+        ResetPlayerModelToDefault(client);
         PrecacheModel(item.szModel, true);
         SetEntityModel(client, item.szModel);
+        g_bStoreSkinApplied[client] = true;
 
         if (item.szArms[0] != '\0' && FileExists(item.szArms, true) && HasEntProp(client, Prop_Send, "m_szArmsModel"))
         {
@@ -605,13 +610,34 @@ public Action Event_PlayerSpawn(Event event, const char[] name, bool dontBroadca
         RemovePreview(client);
     }
 
+    if (client > 0 && IsValidHumanClient(client) && IsPlayerAlive(client))
+    {
+        // The game gives a fresh class model on every spawn.
+        g_bStoreSkinApplied[client] = false;
+        g_iSpawnModelIndex[client] = GetEntProp(client, Prop_Send, "m_nModelIndex");
+    }
+
     if (client > 0 && ArePlayerSkinsEnabled() && IsValidHumanClient(client) && IsPlayerAlive(client) && g_bIsLoaded[client])
     {
         CaptureClientDefaultModel(client);
-        CreateTimer(0.1, Timer_ApplySkin, GetClientUserId(client), TIMER_FLAG_NO_MAPCHANGE);
+        CreateTimer(0.1, Timer_ApplySpawnSkin, GetClientUserId(client), TIMER_FLAG_NO_MAPCHANGE);
     }
 
     return Plugin_Continue;
+}
+
+// Maps often give a model at spawn (a spawn trigger with AddOutput modelindex).
+// When the model changed since the spawn, the map's model wins.
+public Action Timer_ApplySpawnSkin(Handle timer, any userid)
+{
+    int client = GetClientOfUserId(userid);
+    if (client > 0 && ArePlayerSkinsEnabled() && IsValidHumanClient(client) && IsPlayerAlive(client)
+        && GetEntProp(client, Prop_Send, "m_nModelIndex") == g_iSpawnModelIndex[client])
+    {
+        ApplyPlayerSkin(client);
+    }
+
+    return Plugin_Stop;
 }
 
 public Action Timer_ApplySkin(Handle timer, any userid)
