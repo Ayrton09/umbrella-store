@@ -33,7 +33,7 @@ public Plugin myinfo =
     name = "[Umbrella Store] Casino - Roulette",
     author = "Ayrton09",
     description = "Roulette module for Umbrella Store",
-    version = "1.6.7",
+    version = "1.6.8",
     url = ""
 };
 
@@ -119,7 +119,7 @@ public void OnPluginStart()
     gCvarMaxBet = CreateConVar("umbrella_store_roulette_max_bet", "1000000", "Maximum roulette bet. 0 = no limit.", FCVAR_NONE, true, 0.0);
     gCvarCooldown = CreateConVar("umbrella_store_roulette_cooldown", "0.4", "Cooldown between roulette actions.", FCVAR_NONE, true, 0.0);
     gCvarColorMultiplier = CreateConVar("umbrella_store_roulette_color_multiplier", "2.0", "Payout multiplier for red/black wins.", FCVAR_NONE, true, 1.0);
-    gCvarGreenMultiplier = CreateConVar("umbrella_store_roulette_green_multiplier", "14.0", "Payout multiplier for green wins.", FCVAR_NONE, true, 1.0);
+    gCvarGreenMultiplier = CreateConVar("umbrella_store_roulette_green_multiplier", "36.0", "Payout multiplier for green wins.", FCVAR_NONE, true, 1.0);
     gCvarNumberMultiplier = CreateConVar("umbrella_store_roulette_number_multiplier", "36.0", "Payout multiplier for exact number wins.", FCVAR_NONE, true, 1.0);
     gCvarAnnounceBigWin = CreateConVar("umbrella_store_roulette_announce_big_win", "1", "Announce big roulette wins globally.", FCVAR_NONE, true, 0.0, true, 1.0);
     gCvarAnnounceThreshold = CreateConVar("umbrella_store_roulette_big_win_threshold", "20000", "Minimum net profit for big-win announcement.", FCVAR_NONE, true, 1.0);
@@ -434,14 +434,17 @@ void ShowMainMenu(int client)
     Format(title, sizeof(title), "%T", "Roulette Menu Title", client, creditsText, minText, maxText);
     menu.SetTitle(title);
 
-    char label[128];
-    Format(label, sizeof(label), "%T", "Roulette Menu Red", client);
+    char label[128], colorMult[16], greenMult[16], numberMult[16];
+    FormatMultiplier(gCvarColorMultiplier.FloatValue, colorMult, sizeof(colorMult));
+    FormatMultiplier(gCvarGreenMultiplier.FloatValue, greenMult, sizeof(greenMult));
+    FormatMultiplier(gCvarNumberMultiplier.FloatValue, numberMult, sizeof(numberMult));
+    Format(label, sizeof(label), "%T", "Roulette Menu Red", client, colorMult);
     menu.AddItem("red", label);
-    Format(label, sizeof(label), "%T", "Roulette Menu Black", client);
+    Format(label, sizeof(label), "%T", "Roulette Menu Black", client, colorMult);
     menu.AddItem("black", label);
-    Format(label, sizeof(label), "%T", "Roulette Menu Green", client);
+    Format(label, sizeof(label), "%T", "Roulette Menu Green", client, greenMult);
     menu.AddItem("green", label);
-    Format(label, sizeof(label), "%T", "Roulette Menu Number", client);
+    Format(label, sizeof(label), "%T", "Roulette Menu Number", client, numberMult);
     menu.AddItem("number", label);
     Format(label, sizeof(label), "%T", "Roulette Menu Info", client);
     menu.AddItem("info", label);
@@ -516,7 +519,11 @@ public int MenuHandler_MainMenu(Menu menu, MenuAction action, int client, int it
     }
     else
     {
-        RoulettePrint(client, "%t", "Roulette Info 1");
+        char colorMult[16], greenMult[16], numberMult[16];
+        FormatMultiplier(gCvarColorMultiplier.FloatValue, colorMult, sizeof(colorMult));
+        FormatMultiplier(gCvarGreenMultiplier.FloatValue, greenMult, sizeof(greenMult));
+        FormatMultiplier(gCvarNumberMultiplier.FloatValue, numberMult, sizeof(numberMult));
+        RoulettePrint(client, "%t", "Roulette Info 1", colorMult, greenMult, numberMult);
         RoulettePrint(client, "%t", "Roulette Info 2");
         RoulettePrint(client, "%t", "Roulette Info 3");
         ShowMainMenu(client);
@@ -1329,6 +1336,21 @@ int GetMaxBetForClient(int client)
     }
 
     return maxBet;
+}
+
+// 2.0 -> "2", 1.95 -> "1.95"
+void FormatMultiplier(float value, char[] buffer, int maxlen)
+{
+    Format(buffer, maxlen, "%.2f", value);
+    int len = strlen(buffer);
+    while (len > 0 && buffer[len - 1] == '0')
+    {
+        buffer[--len] = '\0';
+    }
+    if (len > 0 && buffer[len - 1] == '.')
+    {
+        buffer[--len] = '\0';
+    }
 }
 
 float GetBetMultiplier(RouletteBetType type)

@@ -17,7 +17,7 @@ ConVar gCvarEnabled;
 ConVar gCvarMinBet;
 ConVar gCvarMaxBet;
 ConVar gCvarCooldown;
-ConVar gCvarMultiplier;
+ConVar gCvarHouseEdge;
 ConVar gCvarWinSound;
 ConVar gCvarLoseSound;
 
@@ -32,7 +32,7 @@ public Plugin myinfo =
     name = "[Umbrella Store] Casino - High or Low",
     author = "Ayrton09",
     description = "Mayor o menor contra la casa para Umbrella Store",
-    version = "1.6.7",
+    version = "1.6.8",
     url = ""
 };
 
@@ -49,7 +49,7 @@ public void OnPluginStart()
     gCvarMinBet     = CreateConVar("umbrella_store_highlow_min_bet", "50", "Minimum bet.", FCVAR_NONE, true, 1.0);
     gCvarMaxBet     = CreateConVar("umbrella_store_highlow_max_bet", "1000000", "Maximum bet. 0 = no limit.", FCVAR_NONE, true, 0.0);
     gCvarCooldown   = CreateConVar("umbrella_store_highlow_cooldown", "2.0", "Cooldown between rounds.", FCVAR_NONE, true, 0.0);
-    gCvarMultiplier = CreateConVar("umbrella_store_highlow_multiplier", "1.9", "Payout multiplier on a correct guess.", FCVAR_NONE, true, 1.0);
+    gCvarHouseEdge  = CreateConVar("umbrella_store_highlow_house_edge", "5.0", "House edge in percent. Each guess pays according to its real odds minus this edge.", FCVAR_NONE, true, 0.0, true, 50.0);
     gCvarWinSound   = CreateConVar("umbrella_store_highlow_win_sound", "items/itempickup.wav", "Sound played on win.");
     gCvarLoseSound  = CreateConVar("umbrella_store_highlow_lose_sound", "buttons/button10.wav", "Sound played on loss.");
 
@@ -256,6 +256,25 @@ public int MenuHandler_Bet(Menu menu, MenuAction action, int param1, int param2)
     return 0;
 }
 
+// Pays by the real odds of the guess: the next card is 1-13, an equal card
+// refunds the stake. With win chance W and push chance P the expected return is
+// W * mult + P, so mult = (1 - edge - P) / W. Rounded down to two decimals, the
+// same precision the menu shows.
+float GetGuessMultiplier(int baseCard, bool guessHigher)
+{
+    int cards = HL_MAX_CARD - HL_MIN_CARD + 1;
+    int winning = guessHigher ? (HL_MAX_CARD - baseCard) : (baseCard - HL_MIN_CARD);
+    if (winning <= 0)
+    {
+        return 1.0;
+    }
+
+    float edge = gCvarHouseEdge.FloatValue / 100.0;
+    float mult = (1.0 - edge - (1.0 / float(cards))) * float(cards) / float(winning);
+    mult = float(RoundToFloor(mult * 100.0)) / 100.0;
+    return (mult < 1.01) ? 1.01 : mult;
+}
+
 void ShowGuessMenu(int client)
 {
     Menu menu = new Menu(MenuHandler_Guess);
@@ -264,8 +283,8 @@ void ShowGuessMenu(int client)
     menu.SetTitle(title);
 
     char higher[64], lower[64];
-    Format(higher, sizeof(higher), "%T", "HL Option Higher", client, gCvarMultiplier.FloatValue);
-    Format(lower, sizeof(lower), "%T", "HL Option Lower", client, gCvarMultiplier.FloatValue);
+    Format(higher, sizeof(higher), "%T", "HL Option Higher", client, GetGuessMultiplier(g_iBaseCard[client], true));
+    Format(lower, sizeof(lower), "%T", "HL Option Lower", client, GetGuessMultiplier(g_iBaseCard[client], false));
 
     menu.AddItem("high", higher);
     menu.AddItem("low", lower);
@@ -342,7 +361,7 @@ void ResolveHighLow(int client, bool guessHigher)
 
     if (win)
     {
-        int payout = USM_SafePayout(bet, gCvarMultiplier.FloatValue);
+        int payout = USM_SafePayout(bet, GetGuessMultiplier(baseCard, guessHigher));
         if (!US_AddCredits(client, payout, false))
         {
             // The hand is already settled: keep the winnings as a debt.

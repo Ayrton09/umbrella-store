@@ -13,6 +13,7 @@
 #include <multicolors>
 #include <umbrella_store_downloads>
 #include <umbrella_store_steamid>
+#include <umbrella_store_chat>
 
 // =========================================================================
 // CONFIG
@@ -363,7 +364,7 @@ public Plugin myinfo =
     name = "[Umbrella Store] Core",
     author = "Ayrton09",
     description = "Core store module for Umbrella Store",
-    version = "1.6.7",
+    version = "1.6.8",
     url = ""
 };
 

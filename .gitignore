@@ -47,6 +47,7 @@ addons/sourcemod/scripting/include/*
 !addons/sourcemod/scripting/include/umbrella_store_owed.inc
 !addons/sourcemod/scripting/include/umbrella_store_downloads.inc
 !addons/sourcemod/scripting/include/umbrella_store_steamid.inc
+!addons/sourcemod/scripting/include/umbrella_store_chat.inc
 !addons/sourcemod/scripting/include/multicolors.inc
 !addons/sourcemod/scripting/include/multicolors/
 addons/sourcemod/scripting/include/multicolors/*

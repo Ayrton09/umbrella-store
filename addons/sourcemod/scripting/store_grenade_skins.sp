@@ -14,7 +14,7 @@ public Plugin myinfo =
     name = "[Umbrella Store] Grenade Skins",
     author = "Ayrton09",
     description = "Grenade projectile model item module for Umbrella Store",
-    version = "1.6.7",
+    version = "1.6.8",
     url = ""
 };
 

@@ -42,23 +42,23 @@
     }
     "HL Option Higher"
     {
-        "es" "Mayor  x%.1f"
-        "en" "Higher  x%.1f"
-        "ru" "Больше  x%.1f"
-        "chi" "更高  x%.1f"
-        "pt" "Maior  x%.1f"
-        "fr" "Plus haut  x%.1f"
-        "de" "Höher  x%.1f"
+        "es" "Mayor  x%.2f"
+        "en" "Higher  x%.2f"
+        "ru" "Больше  x%.2f"
+        "chi" "更高  x%.2f"
+        "pt" "Maior  x%.2f"
+        "fr" "Plus haut  x%.2f"
+        "de" "Höher  x%.2f"
     }
     "HL Option Lower"
     {
-        "es" "Menor  x%.1f"
-        "en" "Lower  x%.1f"
-        "ru" "Меньше  x%.1f"
-        "chi" "更低  x%.1f"
-        "pt" "Menor  x%.1f"
-        "fr" "Plus bas  x%.1f"
-        "de" "Tiefer  x%.1f"
+        "es" "Menor  x%.2f"
+        "en" "Lower  x%.2f"
+        "ru" "Меньше  x%.2f"
+        "chi" "更低  x%.2f"
+        "pt" "Menor  x%.2f"
+        "fr" "Plus bas  x%.2f"
+        "de" "Tiefer  x%.2f"
     }
     "HL Min Bet"
     {

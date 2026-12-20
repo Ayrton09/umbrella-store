@@ -39,7 +39,7 @@ public Plugin myinfo =
     name = "[Umbrella Store] Casino - Jackpot",
     author = "Ayrton09",
     description = "Bote multijugador para Umbrella Store",
-    version = "1.6.7",
+    version = "1.6.8",
     url = ""
 };
 

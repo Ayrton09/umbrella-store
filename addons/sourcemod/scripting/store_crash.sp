@@ -13,11 +13,12 @@ public Plugin myinfo =
     name = "[Umbrella Store] Crash",
     author = "Ayrton09",
     description = "Crash module for Umbrella Store",
-    version = "1.6.7",
+    version = "1.6.8",
     url = ""
 };
 
 #define CRASH_CHAT_TAG "{green}[Crash]{default}"
+#define CRASH_MAX_MULTIPLIER 100.0
 
 enum CrashState
 {
@@ -52,7 +53,7 @@ ConVar gCvarEpicBoostPerSecond;
 ConVar gCvarEpicBoostCurve;
 ConVar gCvarEpicStartMin;
 ConVar gCvarEpicStartMax;
-ConVar gCvarEpicMinCrash;
+ConVar gCvarHouseEdge;
 ConVar gCvarRestartDelay;
 ConVar gCvarMinSpamGap;
 ConVar gCvarStartSound;
@@ -142,7 +143,7 @@ public void OnPluginStart()
     gCvarEpicBoostCurve = CreateConVar("umbrella_store_crash_epic_boost_curve", "0.11", "Extra curve acceleration during epic boost.", FCVAR_NONE, true, 0.0, true, 10.0);
     gCvarEpicStartMin = CreateConVar("umbrella_store_crash_epic_start_min", "1.2", "Minimum second to start an epic boost.", FCVAR_NONE, true, 0.0, true, 30.0);
     gCvarEpicStartMax = CreateConVar("umbrella_store_crash_epic_start_max", "3.0", "Maximum second to start an epic boost.", FCVAR_NONE, true, 0.0, true, 30.0);
-    gCvarEpicMinCrash = CreateConVar("umbrella_store_crash_epic_min_crash", "3.5", "Forced minimum crash value when epic boost triggers.", FCVAR_NONE, true, 1.1, true, 100.0);
+    gCvarHouseEdge = CreateConVar("umbrella_store_crash_house_edge", "3.0", "House edge in percent. Whatever multiplier a player cashes out at, the expected return is 100 minus this.", FCVAR_NONE, true, 0.0, true, 50.0);
     gCvarRestartDelay = CreateConVar("umbrella_store_crash_restart_delay", "3.0", "Delay after crash before returning to idle.", FCVAR_NONE, true, 0.0);
     gCvarMinSpamGap = CreateConVar("umbrella_store_crash_antispam", "0.35", "Anti-spam cooldown for actions.", FCVAR_NONE, true, 0.05);
     gCvarStartSound = CreateConVar("umbrella_store_crash_start_sound", "buttons/blip1.wav", "Sound played when round starts. Empty = disabled.");
@@ -1149,6 +1150,8 @@ void StartRunningRound()
     g_fCrashAt = GenerateCrashPoint();
 
     float epicChance = gCvarEpicChance.FloatValue;
+    // The boost only speeds the climb up. It never moves the crash point, so its
+    // announcement tells nothing about how high the round goes.
     if (epicChance > 0.0 && g_fCrashAt > (gCvarLowCrashMax.FloatValue + 0.001) && GetRandomFloat(0.0, 100.0) <= epicChance)
     {
         g_bEpicSurgeRound = true;
@@ -1163,11 +1166,6 @@ void StartRunningRound()
         }
         g_fEpicSurgeStart = GetRandomFloat(startMin, startMax);
 
-        float minCrash = gCvarEpicMinCrash.FloatValue;
-        if (g_fCrashAt < minCrash)
-        {
-            g_fCrashAt = minCrash + GetRandomFloat(0.0, 8.0);
-        }
     }
 
     EmitConfiguredSoundAll(gCvarStartSound);
@@ -1425,32 +1423,25 @@ float GenerateCrashPoint()
         return GetRandomFloat(lowMin, lowMax);
     }
 
-    int roll = GetRandomInt(1, 10000);
-    if (roll <= 3500)
+    // Standard crash curve: P(crash >= m) = (1 - edge) / m, so every cash-out
+    // target returns 100 - edge percent on average.
+    float edge = gCvarHouseEdge.FloatValue / 100.0;
+    float u = GetRandomFloat(0.0, 1.0);
+    if (u > 0.999999)
     {
-        return GetRandomFloat(1.03, 1.55);
+        u = 0.999999;
     }
-    if (roll <= 7200)
+
+    float crash = (1.0 - edge) / (1.0 - u);
+    if (crash < 1.0)
     {
-        return GetRandomFloat(1.55, 2.40);
+        crash = 1.0;
     }
-    if (roll <= 9100)
+    if (crash > CRASH_MAX_MULTIPLIER)
     {
-        return GetRandomFloat(2.40, 5.00);
+        crash = CRASH_MAX_MULTIPLIER;
     }
-    if (roll <= 9800)
-    {
-        return GetRandomFloat(5.00, 12.00);
-    }
-    if (roll <= 9960)
-    {
-        return GetRandomFloat(12.00, 30.00);
-    }
-    if (roll <= 9992)
-    {
-        return GetRandomFloat(30.00, 50.00);
-    }
-    return GetRandomFloat(50.00, 100.00);
+    return crash;
 }
 
 float ComputeRunningMultiplier(float elapsed)

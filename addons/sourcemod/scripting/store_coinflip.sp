@@ -24,7 +24,7 @@ public Plugin myinfo =
     name        = "[Umbrella Store] Casino - Coinflip",
     author      = "Ayrton09",
     description = "Coinflip contra la casa y versus jugador para Umbrella Store",
-    version     = "1.6.7",
+    version     = "1.6.8",
     url         = ""
 };
 
@@ -220,7 +220,7 @@ public void OnPluginStart()
     gCvarMinBet = CreateConVar("umbrella_store_coinflip_min_bet", "50", "Minimum bet.", FCVAR_NONE, true, 1.0);
     gCvarMaxBet = CreateConVar("umbrella_store_coinflip_max_bet", "1000000", "Maximum bet. 0 = no limit.", FCVAR_NONE, true, 0.0);
     gCvarCooldown = CreateConVar("umbrella_store_coinflip_cooldown", "2.0", "Cooldown between uses.", FCVAR_NONE, true, 0.0);
-    gCvarWinMultiplier = CreateConVar("umbrella_store_coinflip_multiplier", "2.0", "Multiplier when winning against the house.", FCVAR_NONE, true, 1.0);
+    gCvarWinMultiplier = CreateConVar("umbrella_store_coinflip_multiplier", "1.95", "Multiplier when winning against the house.", FCVAR_NONE, true, 1.0);
 
     gCvarWinSound = CreateConVar("umbrella_store_coinflip_win_sound", "items/itempickup.wav", "Sound played on win.");
     gCvarLoseSound = CreateConVar("umbrella_store_coinflip_lose_sound", "buttons/button10.wav", "Sound played on loss.");
@@ -241,7 +241,7 @@ public void OnPluginStart()
     gLegacyCvarMinBet = CreateConVar("sm_umbrella_store_coinflip_min_bet", "50", "Legacy alias for umbrella_store_coinflip_min_bet.", FCVAR_DONTRECORD, true, 1.0);
     gLegacyCvarMaxBet = CreateConVar("sm_umbrella_store_coinflip_max_bet", "1000000", "Legacy alias for umbrella_store_coinflip_max_bet.", FCVAR_DONTRECORD, true, 0.0);
     gLegacyCvarCooldown = CreateConVar("sm_umbrella_store_coinflip_cooldown", "2.0", "Legacy alias for umbrella_store_coinflip_cooldown.", FCVAR_DONTRECORD, true, 0.0);
-    gLegacyCvarWinMultiplier = CreateConVar("sm_umbrella_store_coinflip_multiplier", "2.0", "Legacy alias for umbrella_store_coinflip_multiplier.", FCVAR_DONTRECORD, true, 1.0);
+    gLegacyCvarWinMultiplier = CreateConVar("sm_umbrella_store_coinflip_multiplier", "1.95", "Legacy alias for umbrella_store_coinflip_multiplier.", FCVAR_DONTRECORD, true, 1.0);
     gLegacyCvarWinSound = CreateConVar("sm_umbrella_store_coinflip_win_sound", "items/itempickup.wav", "Legacy alias for umbrella_store_coinflip_win_sound.", FCVAR_DONTRECORD);
     gLegacyCvarLoseSound = CreateConVar("sm_umbrella_store_coinflip_lose_sound", "buttons/button10.wav", "Legacy alias for umbrella_store_coinflip_lose_sound.", FCVAR_DONTRECORD);
     gLegacyCvarAnnounceBig = CreateConVar("sm_umbrella_store_coinflip_announce_big", "1", "Legacy alias for umbrella_store_coinflip_announce_big.", FCVAR_DONTRECORD, true, 0.0, true, 1.0);

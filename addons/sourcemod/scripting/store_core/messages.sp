@@ -144,8 +144,11 @@ void HighlightChatCommands(const char[] input, char[] output, int maxlen)
     output[outPos] = '\0';
 }
 
+// Player text and names: no control bytes, colour bytes or bidi controls, and
+// no { } so a player cannot write colour tags either.
 void SanitizeChatRenderInput(char[] buffer, int maxlen)
 {
+    USM_SanitizeChatText(buffer, maxlen);
     ReplaceString(buffer, maxlen, "{", "(");
     ReplaceString(buffer, maxlen, "}", ")");
 }
@@ -246,6 +249,9 @@ Action ProcessChat(int client, bool isTeamChat)
     char text[192];
     GetCmdArgString(text, sizeof(text));
     StripQuotes(text);
+    // Same cut as the game's own chat (first CR, LF or ESC), plus no colour or
+    // control bytes: this text is sent to every client by the store itself.
+    USM_SanitizeChatText(text, sizeof(text));
 
     if (g_bAwaitingAdminCreditAmount[client])
     {
@@ -341,6 +347,10 @@ Action ProcessChat(int client, bool isTeamChat)
     char clientName[64], safeText[256], finalMsg[384], prefix[64] = "";
     GetClientName(client, clientName, sizeof(clientName));
     SanitizeChatRenderInput(clientName, sizeof(clientName));
+    if (clientName[0] == '\0')
+    {
+        strcopy(clientName, sizeof(clientName), "?");
+    }
     strcopy(safeText, sizeof(safeText), text);
     SanitizeChatRenderInput(safeText, sizeof(safeText));
 

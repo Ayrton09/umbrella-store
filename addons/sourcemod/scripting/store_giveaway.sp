@@ -15,7 +15,7 @@ public Plugin myinfo =
     name = "[Umbrella Store] Giveaway",
     author = "Ayrton09",
     description = "Giveaway global con animacion HUD para Umbrella Store",
-    version = "1.6.7",
+    version = "1.6.8",
     url = ""
 };
 

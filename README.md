@@ -274,7 +274,7 @@ Every plugin generates its own file in `cfg/sourcemod/`. Click a module to expan
 | `umbrella_store_roulette_max_bet` | `1000000` | Maximum roulette bet. 0 = no limit. |
 | `umbrella_store_roulette_cooldown` | `0.4` | Cooldown between roulette actions. |
 | `umbrella_store_roulette_color_multiplier` | `2.0` | Payout multiplier for red/black wins. |
-| `umbrella_store_roulette_green_multiplier` | `14.0` | Payout multiplier for green wins. |
+| `umbrella_store_roulette_green_multiplier` | `36.0` | Payout multiplier for green wins. |
 | `umbrella_store_roulette_number_multiplier` | `36.0` | Payout multiplier for exact number wins. |
 | `umbrella_store_roulette_announce_big_win` | `1` | Announce big roulette wins globally. |
 | `umbrella_store_roulette_big_win_threshold` | `20000` | Minimum net profit for big-win announcement. |
@@ -302,6 +302,7 @@ Every plugin generates its own file in `cfg/sourcemod/`. Click a module to expan
 | `umbrella_store_crash_growth_per_second` | `0.22` | Linear growth per second. |
 | `umbrella_store_crash_growth_curve` | `0.035` | Additional quadratic growth per second. |
 | `umbrella_store_crash_warmup_seconds` | `4.0` | Initial smooth acceleration duration in seconds for multiplier. 0 = disabled. |
+| `umbrella_store_crash_house_edge` | `3.0` | House edge in percent. Whatever multiplier a player cashes out at, the expected return is 100 minus this. |
 | `umbrella_store_crash_low_chance` | `0.40` | Percentage chance of low crash (x1.00/x1.01/x1.02). |
 | `umbrella_store_crash_low_min` | `1.00` | Minimum multiplier for low crash. |
 | `umbrella_store_crash_low_max` | `1.02` | Maximum multiplier for low crash. |
@@ -310,7 +311,6 @@ Every plugin generates its own file in `cfg/sourcemod/`. Click a module to expan
 | `umbrella_store_crash_epic_boost_curve` | `0.11` | Extra curve acceleration during epic boost. |
 | `umbrella_store_crash_epic_start_min` | `1.2` | Minimum second to start an epic boost. |
 | `umbrella_store_crash_epic_start_max` | `3.0` | Maximum second to start an epic boost. |
-| `umbrella_store_crash_epic_min_crash` | `3.5` | Forced minimum crash value when epic boost triggers. |
 | `umbrella_store_crash_restart_delay` | `3.0` | Delay after crash before returning to idle. |
 | `umbrella_store_crash_antispam` | `0.35` | Anti-spam cooldown for actions. |
 | `umbrella_store_crash_start_sound` | `buttons/blip1.wav` | Sound played when round starts. Empty = disabled. |
@@ -331,7 +331,7 @@ Every plugin generates its own file in `cfg/sourcemod/`. Click a module to expan
 | `umbrella_store_coinflip_min_bet` | `50` | Minimum bet. |
 | `umbrella_store_coinflip_max_bet` | `1000000` | Maximum bet. 0 = no limit. |
 | `umbrella_store_coinflip_cooldown` | `2.0` | Cooldown between uses. |
-| `umbrella_store_coinflip_multiplier` | `2.0` | Multiplier when winning against the house. |
+| `umbrella_store_coinflip_multiplier` | `1.95` | Multiplier when winning against the house. |
 | `umbrella_store_coinflip_win_sound` | `items/itempickup.wav` | Sound played on win. |
 | `umbrella_store_coinflip_lose_sound` | `buttons/button10.wav` | Sound played on loss. |
 | `umbrella_store_coinflip_announce_big` | `1` | Announce large bets globally. |
@@ -371,7 +371,7 @@ Every plugin generates its own file in `cfg/sourcemod/`. Click a module to expan
 | `umbrella_store_highlow_min_bet` | `50` | Minimum bet. |
 | `umbrella_store_highlow_max_bet` | `1000000` | Maximum bet. 0 = no limit. |
 | `umbrella_store_highlow_cooldown` | `2.0` | Cooldown between rounds. |
-| `umbrella_store_highlow_multiplier` | `1.9` | Payout multiplier on a correct guess. |
+| `umbrella_store_highlow_house_edge` | `5.0` | House edge in percent. Each guess pays according to its real odds minus this edge. |
 | `umbrella_store_highlow_win_sound` | `items/itempickup.wav` | Sound played on win. |
 | `umbrella_store_highlow_lose_sound` | `buttons/button10.wav` | Sound played on loss. |
 
