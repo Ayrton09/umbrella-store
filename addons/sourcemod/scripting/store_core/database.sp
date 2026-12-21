@@ -73,8 +73,14 @@ void ConnectDatabase()
         strcopy(dbConfig, sizeof(dbConfig), STORE_DB_CONFIG);
     }
 
+    if (g_DB != null || g_bDbConnecting)
+    {
+        return;
+    }
+
     if (SQL_CheckConfig(dbConfig))
     {
+        g_bDbConnecting = true;
         Database.Connect(OnDatabaseConnected, dbConfig);
         return;
     }
@@ -87,9 +93,10 @@ void ConnectDatabase()
 
 public void OnDatabaseConnected(Database db, const char[] error, any data)
 {
+    g_bDbConnecting = false;
+
     if (db == null)
     {
-        LogStoreError("OnDatabaseConnected", error);
         char failMsg[256];
         char dbConfig[64];
         if (gCvarDatabase != null)
@@ -113,13 +120,33 @@ public void OnDatabaseConnected(Database db, const char[] error, any data)
         {
             Format(failMsg, sizeof(failMsg), "%s Database '%s' connection failed: %s", STORE_LOG_PREFIX, dbConfig, error);
         }
-        SetFailState("%s", failMsg);
+
+        // A database that is down for a moment must not take the store down until
+        // someone reloads it by hand: keep retrying, and players load once it is back.
+        LogError("%s Retrying in %d seconds.", failMsg, STORE_DB_RETRY_SECONDS);
+        if (g_hDbRetryTimer == null)
+        {
+            g_hDbRetryTimer = CreateTimer(float(STORE_DB_RETRY_SECONDS), Timer_RetryDatabase);
+        }
+        return;
+    }
+
+    if (g_DB != null)
+    {
+        delete db;
         return;
     }
 
     g_DB = db;
     SetupDatabaseMode();
     CreateTables();
+}
+
+public Action Timer_RetryDatabase(Handle timer)
+{
+    g_hDbRetryTimer = null;
+    ConnectDatabase();
+    return Plugin_Stop;
 }
 
 void SetupDatabaseMode()

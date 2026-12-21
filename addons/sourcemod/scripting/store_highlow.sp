@@ -32,7 +32,7 @@ public Plugin myinfo =
     name = "[Umbrella Store] Casino - High or Low",
     author = "Ayrton09",
     description = "Mayor o menor contra la casa para Umbrella Store",
-    version = "1.6.8",
+    version = "1.6.9",
     url = ""
 };
 

@@ -137,7 +137,7 @@ public Plugin myinfo =
     name = "[Umbrella Store] Blackjack",
     author = "Ayrton09",
     description = "Blackjack module for Umbrella Store",
-    version = "1.6.8",
+    version = "1.6.9",
     url = ""
 };
 

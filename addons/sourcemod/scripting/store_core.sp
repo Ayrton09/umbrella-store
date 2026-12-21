@@ -19,6 +19,7 @@
 // CONFIG
 // =========================================================================
 #define STORE_DB_CONFIG          "store"
+#define STORE_DB_RETRY_SECONDS   30
 #define STORE_ITEMS_CONFIG       "configs/umbrella_store/umbrella_store_items.txt"
 #define STORE_ITEMS_DIR          "configs/umbrella_store/items.d"
 #define STORE_QUESTS_CONFIG      "configs/umbrella_store/umbrella_store_quests.txt"
@@ -185,6 +186,8 @@ bool g_bItemCacheReady = false;
 // VARIABLES GLOBALES Y PREVIEW
 // =========================================================================
 Database g_DB = null;
+bool g_bDbConnecting = false;
+Handle g_hDbRetryTimer = null;
 bool g_bIsMySQL = false;
 bool g_bLateDatabaseReady = false;
 bool g_bTableSetupFailed = false;
@@ -364,7 +367,7 @@ public Plugin myinfo =
     name = "[Umbrella Store] Core",
     author = "Ayrton09",
     description = "Core store module for Umbrella Store",
-    version = "1.6.8",
+    version = "1.6.9",
     url = ""
 };
 

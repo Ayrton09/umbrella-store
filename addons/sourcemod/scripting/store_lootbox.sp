@@ -65,7 +65,7 @@ public Plugin myinfo =
     name = "[Umbrella Store] Lootbox",
     author = "Ayrton09",
     description = "Cajas con premios de creditos e items para Umbrella Store",
-    version = "1.6.8",
+    version = "1.6.9",
     url = ""
 };
 
