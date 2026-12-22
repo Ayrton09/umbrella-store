@@ -40,20 +40,23 @@ bool HasActiveMarketplaceListingForSteamId(const char[] steamid, const char[] it
         "SELECT id FROM store_market_listings WHERE seller_steamid = '%s' AND item_id = '%s' AND sold_at = 0 AND cancelled_at = 0 AND expires_at > %d LIMIT 1",
         safeSteamId, safeItemId, GetTime());
 
-    SQL_LockDatabase(g_DB);
+    if (!LockStoreDatabase())
+    {
+        return false;
+    }
     DBResultSet results = SQL_Query(g_DB, query);
     if (results == null)
     {
         char error[256];
         SQL_GetError(g_DB, error, sizeof(error));
         LogStoreError("HasActiveMarketplaceListingForSteamId", error);
-        SQL_UnlockDatabase(g_DB);
+        UnlockStoreDatabase();
         return false;
     }
 
     bool found = results.FetchRow();
     delete results;
-    SQL_UnlockDatabase(g_DB);
+    UnlockStoreDatabase();
     return found;
 }
 
@@ -91,14 +94,17 @@ StringMap GetActiveMarketplaceListingSet(int client)
         "SELECT item_id FROM store_market_listings WHERE seller_steamid = '%s' AND sold_at = 0 AND cancelled_at = 0 AND expires_at > %d",
         safeSteamId, GetTime());
 
-    SQL_LockDatabase(g_DB);
+    if (!LockStoreDatabase())
+    {
+        return listed;
+    }
     DBResultSet results = SQL_Query(g_DB, query);
     if (results == null)
     {
         char error[256];
         SQL_GetError(g_DB, error, sizeof(error));
         LogStoreError("GetActiveMarketplaceListingSet", error);
-        SQL_UnlockDatabase(g_DB);
+        UnlockStoreDatabase();
         return listed;
     }
 
@@ -110,7 +116,7 @@ StringMap GetActiveMarketplaceListingSet(int client)
     }
 
     delete results;
-    SQL_UnlockDatabase(g_DB);
+    UnlockStoreDatabase();
     return listed;
 }
 
@@ -442,14 +448,17 @@ bool GetMarketplaceListingById(int listingId, char[] sellerSteamId, int sellerSt
         ... "FROM store_market_listings l LEFT JOIN store_players p ON l.seller_steamid = p.steamid WHERE l.id = %d",
         listingId);
 
-    SQL_LockDatabase(g_DB);
+    if (!LockStoreDatabase())
+    {
+        return false;
+    }
     DBResultSet results = SQL_Query(g_DB, query);
     if (results == null)
     {
         char error[256];
         SQL_GetError(g_DB, error, sizeof(error));
         LogStoreError("GetMarketplaceListingById", error);
-        SQL_UnlockDatabase(g_DB);
+        UnlockStoreDatabase();
         return false;
     }
 
@@ -474,7 +483,7 @@ bool GetMarketplaceListingById(int listingId, char[] sellerSteamId, int sellerSt
     }
 
     delete results;
-    SQL_UnlockDatabase(g_DB);
+    UnlockStoreDatabase();
     return found;
 }
 
@@ -987,8 +996,8 @@ void ShowMarketplaceBrowseMenu(int client)
         ... "WHERE l.sold_at = 0 AND l.cancelled_at = 0 AND l.expires_at > %d ORDER BY l.created_at DESC LIMIT 100",
         GetTime());
 
-    SQL_LockDatabase(g_DB);
-    DBResultSet results = SQL_Query(g_DB, query);
+    bool locked = LockStoreDatabase();
+    DBResultSet results = locked ? SQL_Query(g_DB, query) : null;
     bool added = false;
     if (results != null)
     {
@@ -1021,13 +1030,17 @@ void ShowMarketplaceBrowseMenu(int client)
         }
         delete results;
     }
-    else
+    else if (locked)
     {
         char error[256];
         SQL_GetError(g_DB, error, sizeof(error));
         LogStoreError("ShowMarketplaceBrowseMenu", error);
     }
-    SQL_UnlockDatabase(g_DB);
+
+    if (locked)
+    {
+        UnlockStoreDatabase();
+    }
 
     if (!added)
     {
@@ -1074,8 +1087,8 @@ void ShowMarketplaceOwnListingsMenu(int client)
         "SELECT id, item_id, price FROM store_market_listings WHERE seller_steamid = '%s' AND sold_at = 0 AND cancelled_at = 0 AND expires_at > %d ORDER BY created_at DESC LIMIT 100",
         safeSteamId, GetTime());
 
-    SQL_LockDatabase(g_DB);
-    DBResultSet results = SQL_Query(g_DB, query);
+    bool locked = LockStoreDatabase();
+    DBResultSet results = locked ? SQL_Query(g_DB, query) : null;
     bool added = false;
     if (results != null)
     {
@@ -1099,13 +1112,17 @@ void ShowMarketplaceOwnListingsMenu(int client)
         }
         delete results;
     }
-    else
+    else if (locked)
     {
         char error[256];
         SQL_GetError(g_DB, error, sizeof(error));
         LogStoreError("ShowMarketplaceOwnListingsMenu", error);
     }
-    SQL_UnlockDatabase(g_DB);
+
+    if (locked)
+    {
+        UnlockStoreDatabase();
+    }
 
     if (!added)
     {

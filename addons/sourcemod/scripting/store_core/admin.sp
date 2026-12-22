@@ -770,7 +770,11 @@ bool ApplyStoreAdminCreditAmount(int admin, int target, StoreAdminAction action,
         }
 
         LogAuditEvent(admin, target, "admin_menu_give_credits", "", amount, "");
-        PrintStorePhrase(admin, "%T", "Admin Give Single", admin, amountText, target);
+        {
+            char safeName[MAX_NAME_LENGTH];
+            USM_GetSafeChatName(target, safeName, sizeof(safeName));
+            PrintStorePhrase(admin, "%T", "Admin Give Single", admin, amountText, safeName);
+        }
         return true;
     }
 
@@ -783,7 +787,11 @@ bool ApplyStoreAdminCreditAmount(int admin, int target, StoreAdminAction action,
         }
 
         LogAuditEvent(admin, target, "admin_menu_set_credits", "", amount, "");
-        PrintStorePhrase(admin, "%T", "Admin Set Single", admin, amountText, target);
+        {
+            char safeName[MAX_NAME_LENGTH];
+            USM_GetSafeChatName(target, safeName, sizeof(safeName));
+            PrintStorePhrase(admin, "%T", "Admin Set Single", admin, amountText, safeName);
+        }
         return true;
     }
 
@@ -804,7 +812,11 @@ void PromptStoreAdminCreditAmount(int client, StoreAdminAction action)
 
     char actionLabel[96];
     FormatStoreAdminActionLabel(action, client, actionLabel, sizeof(actionLabel));
-    PrintStorePhrase(client, "%T", "Admin Credit Prompt", client, actionLabel, target);
+    {
+        char safeName[MAX_NAME_LENGTH];
+        USM_GetSafeChatName(target, safeName, sizeof(safeName));
+        PrintStorePhrase(client, "%T", "Admin Credit Prompt", client, actionLabel, safeName);
+    }
 }
 
 Action HandleStoreAdminCreditAmountInput(int client, const char[] rawText)
@@ -1352,7 +1364,11 @@ public int MenuHandler_StoreAdminInventoryItem(Menu menu, MenuAction action, int
         if (SetItemEquipped(target, itemId, equipNow, false, false, true))
         {
             LogAuditEvent(param1, target, equipNow ? "admin_equip_item" : "admin_unequip_item", itemId, 0, "");
-            PrintStorePhrase(param1, "%T", equipNow ? "Admin Inventory Equipped Item" : "Admin Inventory Unequipped Item", param1, target);
+            {
+                char safeName[MAX_NAME_LENGTH];
+                USM_GetSafeChatName(target, safeName, sizeof(safeName));
+                PrintStorePhrase(param1, "%T", equipNow ? "Admin Inventory Equipped Item" : "Admin Inventory Unequipped Item", param1, safeName);
+            }
         }
         else
         {
@@ -1372,7 +1388,11 @@ void PrintStoreDebugForTarget(int client, int target)
     BuildProfileSnapshot(target, snapshot);
     GetClientSteamIdSafe(target, steamid, sizeof(steamid));
 
-    ReplyStorePhrase(client, "%T", "Admin Debug Header", client, target, steamid);
+    {
+        char safeName[MAX_NAME_LENGTH];
+        USM_GetSafeChatName(target, safeName, sizeof(safeName));
+        ReplyStorePhrase(client, "%T", "Admin Debug Header", client, safeName, steamid);
+    }
     ReplyStorePhrase(client, "%T", "Admin Debug Identity", client,
         g_bIsLoaded[target], g_bIsLoading[target], snapshot.credits, snapshot.owned_items, snapshot.equipped_items);
 
@@ -1403,7 +1423,11 @@ void PrintStoreQuestsDebugForTarget(int client, int target)
     int completedCount = 0;
     LoadQuestProgressSnapshot(target, questRows, questIndex, completedCount);
 
-    ReplyStorePhrase(client, "%T", "Admin Quests Debug Header", client, target);
+    {
+        char safeName[MAX_NAME_LENGTH];
+        USM_GetSafeChatName(target, safeName, sizeof(safeName));
+        ReplyStorePhrase(client, "%T", "Admin Quests Debug Header", client, safeName);
+    }
     ReplyStorePhrase(client, "%T", "Admin Quests Debug Summary", client, (g_aQuestDefinitions != null) ? g_aQuestDefinitions.Length : 0, completedCount);
 
     if (g_aQuestDefinitions != null)
@@ -1440,7 +1464,11 @@ void ExportStoreProfileForTarget(int client, int target)
         return;
     }
 
-    ReplyStorePhrase(client, "%T", "Admin Export Target Success", client, target, filePath);
+    {
+        char safeName[MAX_NAME_LENGTH];
+        USM_GetSafeChatName(target, safeName, sizeof(safeName));
+        ReplyStorePhrase(client, "%T", "Admin Export Target Success", client, safeName, filePath);
+    }
 }
 
 public Action Cmd_GiveCredits(int client, int args)
@@ -1484,7 +1512,9 @@ public Action Cmd_GiveCredits(int client, int args)
 
     if (count == 1)
     {
-        ReplyStorePhrase(client, "%T", "Admin Give Single", client, amountText, targets[0]);
+        char safeName[MAX_NAME_LENGTH];
+        USM_GetSafeChatName(targets[0], safeName, sizeof(safeName));
+        ReplyStorePhrase(client, "%T", "Admin Give Single", client, amountText, safeName);
     }
     else
     {
@@ -1535,7 +1565,9 @@ public Action Cmd_SetCredits(int client, int args)
 
     if (count == 1)
     {
-        ReplyStorePhrase(client, "%T", "Admin Set Single", client, amountText, targets[0]);
+        char safeName[MAX_NAME_LENGTH];
+        USM_GetSafeChatName(targets[0], safeName, sizeof(safeName));
+        ReplyStorePhrase(client, "%T", "Admin Set Single", client, amountText, safeName);
     }
     else
     {
@@ -1567,7 +1599,11 @@ public Action Cmd_StoreDebug(int client, int args)
     BuildProfileSnapshot(target, snapshot);
     GetClientSteamIdSafe(target, steamid, sizeof(steamid));
 
-    ReplyStorePhrase(client, "%T", "Admin Debug Header", client, target, steamid);
+    {
+        char safeName[MAX_NAME_LENGTH];
+        USM_GetSafeChatName(target, safeName, sizeof(safeName));
+        ReplyStorePhrase(client, "%T", "Admin Debug Header", client, safeName, steamid);
+    }
     ReplyStorePhrase(client, "%T", "Admin Debug Identity", client,
         g_bIsLoaded[target], g_bIsLoading[target], snapshot.credits, snapshot.owned_items, snapshot.equipped_items);
 
@@ -1615,7 +1651,11 @@ public Action Cmd_StoreQuestsDebug(int client, int args)
     int completedCount = 0;
     LoadQuestProgressSnapshot(target, questRows, questIndex, completedCount);
 
-    ReplyStorePhrase(client, "%T", "Admin Quests Debug Header", client, target);
+    {
+        char safeName[MAX_NAME_LENGTH];
+        USM_GetSafeChatName(target, safeName, sizeof(safeName));
+        ReplyStorePhrase(client, "%T", "Admin Quests Debug Header", client, safeName);
+    }
     ReplyStorePhrase(client, "%T", "Admin Quests Debug Summary", client, (g_aQuestDefinitions != null) ? g_aQuestDefinitions.Length : 0, completedCount);
 
     if (g_aQuestDefinitions != null)
@@ -1669,6 +1709,10 @@ public Action Cmd_StoreExportTarget(int client, int args)
         return Plugin_Handled;
     }
 
-    ReplyStorePhrase(client, "%T", "Admin Export Target Success", client, target, filePath);
+    {
+        char safeName[MAX_NAME_LENGTH];
+        USM_GetSafeChatName(target, safeName, sizeof(safeName));
+        ReplyStorePhrase(client, "%T", "Admin Export Target Success", client, safeName, filePath);
+    }
     return Plugin_Handled;
 }

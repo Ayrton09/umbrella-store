@@ -102,22 +102,18 @@ A bet that was already charged is settled once: refunded when a game is cancelle
 
 ### Items
 
-Each item is a block in `umbrella_store_items.txt` or any `items.d/*.txt` file:
+Each item is a block in `umbrella_store_items.txt` or any `items.d/*.txt` file. A few lines are enough:
 
 ```
 "Items"
 {
-    "hat_sombrero"
+    "bocchi"
     {
-        "name"        "Sombrero"
-        "type"        "hat"
-        "category"    "hats"
-        "description" "Example attached hat model."
-        "model"       "models/gmod_tower/sombrero.mdl"
-        "position"    "0.0 -1.0 6.0"
-        "angles"      "0 0 0"
-        "price"       "5000"
-        "team"        "0"
+        "name"  "Bocchi"
+        "type"  "skin"
+        "model" "models/player/custom/bocchi_v2/bocchi_v2.mdl"
+        "price" "25000"
+        "team"  "2"
     }
 }
 ```
@@ -136,7 +132,7 @@ Common keys for every item type:
 | `requires_item`, `bundle_id` | Prerequisites and bundles |
 | `value`, `model`, `metadata` | Type-specific payload |
 
-The commented header of `umbrella_store_items.txt` documents every key with examples.
+Only `name`, `type`, `price`, and the payload of the type (`model`, `value`...) are needed; the rest is optional. `config_examples/` has one simple example per item type, and `store_item_advanced.txt` covers rentals, admin flags, limited-time items, and every optional key.
 
 ### Quests
 

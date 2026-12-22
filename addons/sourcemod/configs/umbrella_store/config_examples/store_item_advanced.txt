@@ -1,0 +1,82 @@
+"Items"
+{
+    // Optional keys for any item. None of them is required.
+    //
+    // "team"                   2 = terrorists, 3 = counter-terrorists, 0 or missing = both
+    // "flag"                   Admin flag needed to buy and use it, for example "o"
+    // "category"               Menu group. Only hats need it: "glasses" moves one to Glasses
+    // "description"            Text the store search also looks in
+    // "rarity"                 Rarity label, "common" by default
+    // "sort_order"             Lower numbers go first
+    // "hidden"                 "1" hides it from the shop
+    // "plans"                  Rentals, "days:price" separated by ; (0 days = permanent)
+    // "sale_price"             Fixed refund when the player sells it
+    // "sell_percent_override"  Refund percent for this item
+    // "requires_item"          Id of an item the player must own first
+    // "bundle_id"              Group name that other plugins can read
+    // "starts_at", "ends_at"   Unix time when it goes on and off sale
+    // "metadata"               Extra data for other plugins, "key=value;key=value"
+    //
+    // The refund never exceeds the cheapest permanent price.
+
+    // Rental: 7 days, 30 days or permanent
+    "tag_rental"
+    {
+        "name"  "Rental Tag"
+        "type"  "tag"
+        "value" "{orchid}[PRO]{default}"
+        "price" "5000"
+        "plans" "7:500;30:1500;0:5000"
+    }
+
+    // Only for players with admin flag "o"
+    "tag_vip"
+    {
+        "name"  "VIP"
+        "type"  "tag"
+        "value" "{gold}[VIP]{default}"
+        "price" "5000"
+        "flag"  "o"
+    }
+
+    // The player must own tag_vip first
+    "tag_vip_elite"
+    {
+        "name"          "VIP Elite"
+        "type"          "tag"
+        "value"         "{lightblue}[VIP+]{default}"
+        "price"         "12000"
+        "requires_item" "tag_vip"
+    }
+
+    // Limited time
+    "tag_halloween"
+    {
+        "name"      "Halloween"
+        "type"      "tag"
+        "value"     "{orange}[HALLOWEEN]{default}"
+        "price"     "8000"
+        "starts_at" "1790812800"
+        "ends_at"   "1791763199"
+    }
+
+    // Not in the shop: only an admin or another plugin can give it
+    "tag_founder"
+    {
+        "name"   "Founder"
+        "type"   "tag"
+        "value"  "{gold}[FOUNDER]{default}"
+        "price"  "0"
+        "hidden" "1"
+    }
+
+    // Type added by another plugin with US_RegisterItemType
+    // "badge_founder"
+    // {
+    //     "name"     "Founder Badge"
+    //     "type"     "player_badge"
+    //     "value"    "founder"
+    //     "price"    "15000"
+    //     "metadata" "tier=founder;color=gold"
+    // }
+}

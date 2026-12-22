@@ -66,6 +66,7 @@ int g_iUsmOwedCursor = 0;
 ArrayList g_hUsmOwedMemory = null;
 char g_szUsmOwedModule[32];
 int g_iUsmOwedSequence = 0;
+bool g_bUsmOwedLocked = false;
 
 stock void USM_Owed_Init(const char[] moduleName)
 {
@@ -75,6 +76,37 @@ stock void USM_Owed_Init(const char[] moduleName)
         g_hUsmOwedMemory = new ArrayList(sizeof(UsmOwedEntry));
     }
     CreateTimer(USM_OWED_RETRY_INTERVAL, USM_Owed_RetryTimer, _, TIMER_REPEAT);
+}
+
+// SourceMod aborts a script that is blocked for too long, and the unlock that
+// follows never runs. The lock is shared with the core, so a leaked one would
+// stop the whole store: it is released on the next frame.
+stock void USM_Owed_Lock()
+{
+    RequestFrame(USM_Owed_ReleaseLeakedLock);
+    g_bUsmOwedLocked = true;
+    SQL_LockDatabase(g_hUsmOwedDB);
+}
+
+stock void USM_Owed_Unlock()
+{
+    SQL_UnlockDatabase(g_hUsmOwedDB);
+    g_bUsmOwedLocked = false;
+}
+
+public void USM_Owed_ReleaseLeakedLock(any data)
+{
+    if (g_bUsmOwedLocked && g_hUsmOwedDB != null)
+    {
+        LogError("[Umbrella Store] %s had a debt query aborted by SourceMod for taking too long.", g_szUsmOwedModule);
+        // Unlocked first: the rollback runs on the database thread.
+        USM_Owed_Unlock();
+        g_hUsmOwedDB.Query(USM_Owed_OnRollback, "ROLLBACK");
+    }
+}
+
+public void USM_Owed_OnRollback(Database db, DBResultSet results, const char[] error, any data)
+{
 }
 
 stock void USM_Owed_DropDatabase()
@@ -141,7 +173,7 @@ stock bool USM_Owed_EnsureDatabase()
             Format(query, sizeof(query),
                 "DELETE FROM store_casino_debts WHERE module = '%s' AND amount = 0 AND paid_at > 0 AND paid_at < %d",
                 safeModule, GetTime() - USM_OWED_KEEP_PAID_DAYS * 86400);
-            SQL_LockDatabase(g_hUsmOwedDB);
+            USM_Owed_Lock();
             if (SQL_FastQuery(g_hUsmOwedDB, query))
             {
                 g_bUsmOwedPruned = true;
@@ -152,7 +184,7 @@ stock bool USM_Owed_EnsureDatabase()
                 SQL_GetError(g_hUsmOwedDB, error, sizeof(error));
                 LogError("[Umbrella Store] %s could not prune paid debts: %s", g_szUsmOwedModule, error);
             }
-            SQL_UnlockDatabase(g_hUsmOwedDB);
+            USM_Owed_Unlock();
         }
     }
 
@@ -186,7 +218,7 @@ stock bool USM_Owed_Insert(const UsmOwedEntry entry)
         return false;
     }
 
-    SQL_LockDatabase(g_hUsmOwedDB);
+    USM_Owed_Lock();
     bool ok = SQL_FastQuery(g_hUsmOwedDB, query);
     if (!ok)
     {
@@ -194,7 +226,7 @@ stock bool USM_Owed_Insert(const UsmOwedEntry entry)
         SQL_GetError(g_hUsmOwedDB, error, sizeof(error));
         LogError("[Umbrella Store] %s could not store a debt: %s", g_szUsmOwedModule, error);
     }
-    SQL_UnlockDatabase(g_hUsmOwedDB);
+    USM_Owed_Unlock();
     return ok;
 }
 
@@ -254,7 +286,7 @@ stock void USM_Owed_FlushMemory(int maxCount)
     char query[640], error[256];
     bool ok = true;
 
-    SQL_LockDatabase(g_hUsmOwedDB);
+    USM_Owed_Lock();
     if (!SQL_FastQuery(g_hUsmOwedDB, "BEGIN"))
     {
         ok = false;
@@ -292,7 +324,7 @@ stock void USM_Owed_FlushMemory(int maxCount)
         SQL_GetError(g_hUsmOwedDB, error, sizeof(error));
         SQL_FastQuery(g_hUsmOwedDB, "ROLLBACK");
     }
-    SQL_UnlockDatabase(g_hUsmOwedDB);
+    USM_Owed_Unlock();
 
     if (!ok)
     {

@@ -64,14 +64,17 @@ bool LoadPlayerStatSnapshot(int client, StringMap stats)
         "SELECT stat_key, stat_value FROM store_player_stats WHERE steamid = '%s'",
         safeSteamId);
 
-    SQL_LockDatabase(g_DB);
+    if (!LockStoreDatabase())
+    {
+        return false;
+    }
     DBResultSet results = SQL_Query(g_DB, query);
     if (results == null)
     {
         char error[256];
         SQL_GetError(g_DB, error, sizeof(error));
         LogStoreError("LoadPlayerStatSnapshot", error);
-        SQL_UnlockDatabase(g_DB);
+        UnlockStoreDatabase();
         return false;
     }
 
@@ -83,7 +86,7 @@ bool LoadPlayerStatSnapshot(int client, StringMap stats)
     }
 
     delete results;
-    SQL_UnlockDatabase(g_DB);
+    UnlockStoreDatabase();
     return true;
 }
 

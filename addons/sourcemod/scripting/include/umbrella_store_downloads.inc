@@ -31,7 +31,11 @@ static const char g_USM_MaterialKeys[][] =
     "$phongexponenttexture",
     "$envmapmask",
     "$selfillummask",
-    "$detail"
+    "$detail",
+    "$envmap",
+    "$phongwarptexture",
+    "$ambientoccltexture",
+    "$ambientocclusiontexture"
 };
 
 // A missing asset is logged once, not again on every map change.
@@ -502,20 +506,42 @@ stock bool USM_ExtractVmtMaterialValue(const char[] line, const char[] key, char
 {
     value[0] = '\0';
 
-    int pos = StrContains(line, key, false);
-    if (pos < 0)
+    // The whole key has to match: "$envmap" is also the start of "$envmapmask".
+    int keyLength = strlen(key);
+    int pos = 0;
+    bool matched = false;
+    while (!matched)
     {
-        return false;
+        int found = StrContains(line[pos], key, false);
+        if (found < 0)
+        {
+            return false;
+        }
+
+        pos += found;
+        bool startsClean = pos == 0 || line[pos - 1] == '"' || line[pos - 1] == ' ' || line[pos - 1] == '\t' || line[pos - 1] == '{';
+        pos += keyLength;
+        matched = startsClean && (line[pos] == '"' || line[pos] == ' ' || line[pos] == '\t');
     }
 
-    pos += strlen(key);
-    while (line[pos] == ' ' || line[pos] == '\t' || line[pos] == '"')
+    if (line[pos] == '"')
+    {
+        pos++;
+    }
+    while (line[pos] == ' ' || line[pos] == '\t')
+    {
+        pos++;
+    }
+
+    // A quoted path can contain spaces.
+    bool quoted = line[pos] == '"';
+    if (quoted)
     {
         pos++;
     }
 
     int written = 0;
-    while (line[pos] != '\0' && line[pos] != '"' && line[pos] != '\r' && line[pos] != '\n' && line[pos] != ' ' && line[pos] != '\t')
+    while (line[pos] != '\0' && line[pos] != '"' && line[pos] != '\r' && line[pos] != '\n' && (quoted || (line[pos] != ' ' && line[pos] != '\t')))
     {
         if (written < maxlen - 1)
         {
@@ -535,7 +561,7 @@ stock bool USM_ExtractVmtMaterialValue(const char[] line, const char[] key, char
     return true;
 }
 
-stock void USM_AddVmtTextureDownloads(const char[] materialPath)
+stock void USM_AddVmtTextureDownloads(const char[] materialPath, int depth = 0)
 {
     File file = OpenFile(materialPath, "r", true);
     if (file == null)
@@ -552,6 +578,21 @@ stock void USM_AddVmtTextureDownloads(const char[] materialPath)
         TrimString(line);
         if (line[0] == '\0' || StrContains(line, "//") == 0)
         {
+            continue;
+        }
+
+        // A "patch" material takes its textures from another .vmt.
+        if (depth < 4 && USM_ExtractVmtMaterialValue(line, "include", materialValue, sizeof(materialValue)))
+        {
+            if (StrContains(materialValue, ".vmt", false) == -1)
+            {
+                StrCat(materialValue, sizeof(materialValue), ".vmt");
+            }
+
+            if (USM_ResolvePath(materialValue, sizeof(materialValue)) && USM_AddDownloadFile(materialValue, false))
+            {
+                USM_AddVmtTextureDownloads(materialValue, depth + 1);
+            }
             continue;
         }
 

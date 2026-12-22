@@ -5,6 +5,7 @@
 #include <sdktools>
 #include <umbrella_store>
 #include <umbrella_store_module_utils>
+#include <umbrella_store_chat>
 #include <umbrella_store_owed>
 #include <multicolors>
 
@@ -137,7 +138,7 @@ public Plugin myinfo =
     name = "[Umbrella Store] Blackjack",
     author = "Ayrton09",
     description = "Blackjack module for Umbrella Store",
-    version = "1.6.9",
+    version = "1.7.0",
     url = ""
 };
 
@@ -636,7 +637,9 @@ void HandleClientLeave(int client)
     int from = g_iPvPInviteFrom[client];
     if (from > 0 && from <= MaxClients)
     {
-        Chat(from, "%T", "PvP Invite Cancelled Left", from, client);
+        char safeName[MAX_NAME_LENGTH];
+        USM_GetSafeChatName(client, safeName, sizeof(safeName));
+        Chat(from, "%T", "PvP Invite Cancelled Left", from, safeName);
     }
     ClearInvite(client);
 
@@ -660,7 +663,11 @@ void HandleClientLeave(int client)
                     // Pot grant failed (core unavailable/cap). Refund the opponent's
                     // own stake and reset both players so neither stays stuck in PvP.
                     TryGiveBlackjackCredits(opponent, refund, true, "pvp_disconnect_refund");
-                    Chat(opponent, "%T", "PvP Opponent Left", opponent, client);
+                    {
+                        char safeName[MAX_NAME_LENGTH];
+                        USM_GetSafeChatName(client, safeName, sizeof(safeName));
+                        Chat(opponent, "%T", "PvP Opponent Left", opponent, safeName);
+                    }
                     ResetBlackjackClient(opponent, false);
                     ShowMainMenu(opponent);
                     ResetBlackjackClient(client, true);
@@ -682,7 +689,11 @@ void HandleClientLeave(int client)
                 US_SetQuestProgressMax(opponent, "blackjack_streak_3", g_iWinStreak[opponent]);
             }
 
-            Chat(opponent, "%T", "PvP Opponent Left", opponent, client);
+            {
+                char safeName[MAX_NAME_LENGTH];
+                USM_GetSafeChatName(client, safeName, sizeof(safeName));
+                Chat(opponent, "%T", "PvP Opponent Left", opponent, safeName);
+            }
             { char hist[192]; Format(hist, sizeof(hist), "%T", "History PvP Opponent Left", opponent, client); AddHistory(opponent, "%s", hist); }
             PlayClientSound(opponent, BJ_SOUND_WIN);
             ResetBlackjackClient(opponent, false);
@@ -982,14 +993,22 @@ void ShowPvPBetMenu(int client)
 
     if (g_iMode[target] != BJMODE_NONE)
     {
-        Chat(client, "%T", "PvP Target Busy", client, target);
+        {
+            char safeName[MAX_NAME_LENGTH];
+            USM_GetSafeChatName(target, safeName, sizeof(safeName));
+            Chat(client, "%T", "PvP Target Busy", client, safeName);
+        }
         ShowPvPPlayerMenu(client);
         return;
     }
 
     if (g_iPvPInviteFrom[target] != 0)
     {
-        Chat(client, "%T", "PvP Target Has Invite", client, target);
+        {
+            char safeName[MAX_NAME_LENGTH];
+            USM_GetSafeChatName(target, safeName, sizeof(safeName));
+            Chat(client, "%T", "PvP Target Has Invite", client, safeName);
+        }
         ShowPvPPlayerMenu(client);
         return;
     }
@@ -1700,7 +1719,11 @@ void MaybeAnnounceNaturalBlackjack(int client)
         return;
     }
 
-            CPrintToChatAll("%s %t", BJ_CHAT_TAG, "Announce Natural Blackjack", client);
+            {
+                char safeName[MAX_NAME_LENGTH];
+                USM_GetSafeChatName(client, safeName, sizeof(safeName));
+                CPrintToChatAll("%s %t", BJ_CHAT_TAG, "Announce Natural Blackjack", safeName);
+            }
 }
 
 void MaybeAnnounceStreak(int client)
@@ -1710,7 +1733,11 @@ void MaybeAnnounceStreak(int client)
         return;
     }
 
-            CPrintToChatAll("%s %t", BJ_CHAT_TAG, "Announce Win Streak", client, g_iWinStreak[client]);
+            {
+                char safeName[MAX_NAME_LENGTH];
+                USM_GetSafeChatName(client, safeName, sizeof(safeName));
+                CPrintToChatAll("%s %t", BJ_CHAT_TAG, "Announce Win Streak", safeName, g_iWinStreak[client]);
+            }
 }
 
 
@@ -1723,7 +1750,11 @@ void MaybeAnnounceBigWin(int client, int net)
 
     char sNet[32];
     FormatCredits(net, sNet, sizeof(sNet));
-        CPrintToChatAll("%s %t", BJ_CHAT_TAG, "Announce Big Win", client, sNet);
+        {
+            char safeName[MAX_NAME_LENGTH];
+            USM_GetSafeChatName(client, safeName, sizeof(safeName));
+            CPrintToChatAll("%s %t", BJ_CHAT_TAG, "Announce Big Win", safeName, sNet);
+        }
 }
 
 void FinishSingleWin(int client, const char[] format, any ...)
@@ -1901,13 +1932,21 @@ void TryCreatePvPInviteTarget(int client, int target, int bet)
 
     if (g_iMode[target] != BJMODE_NONE)
     {
-        Chat(client, "%T", "PvP Target Busy", client, target);
+        {
+            char safeName[MAX_NAME_LENGTH];
+            USM_GetSafeChatName(target, safeName, sizeof(safeName));
+            Chat(client, "%T", "PvP Target Busy", client, safeName);
+        }
         return;
     }
 
     if (g_iPvPInviteFrom[target] != 0)
     {
-        Chat(client, "%T", "PvP Target Has Invite", client, target);
+        {
+            char safeName[MAX_NAME_LENGTH];
+            USM_GetSafeChatName(target, safeName, sizeof(safeName));
+            Chat(client, "%T", "PvP Target Has Invite", client, safeName);
+        }
         return;
     }
 
@@ -1919,8 +1958,16 @@ void TryCreatePvPInviteTarget(int client, int target, int bet)
 
     char sBet[32];
     FormatCredits(bet, sBet, sizeof(sBet));
-    Chat(client, "%T", "PvP Invite Sent", client, target, sBet);
-    Chat(target, "%T", "PvP Invite Received", target, client, sBet);
+    {
+        char safeName[MAX_NAME_LENGTH];
+        USM_GetSafeChatName(target, safeName, sizeof(safeName));
+        Chat(client, "%T", "PvP Invite Sent", client, safeName, sBet);
+    }
+    {
+        char safeName[MAX_NAME_LENGTH];
+        USM_GetSafeChatName(client, safeName, sizeof(safeName));
+        Chat(target, "%T", "PvP Invite Received", target, safeName, sBet);
+    }
     Chat(target, "%T", "PvP Invite Commands", target);
 }
 
@@ -1938,7 +1985,9 @@ public Action Timer_PvPInviteExpire(Handle timer, any userId)
         Chat(target, "%T", "PvP Invite Expired Target", target);
         if (IsValidClient(challenger))
         {
-            Chat(challenger, "%T", "PvP Invite Expired Challenger", challenger, target);
+            char safeName[MAX_NAME_LENGTH];
+            USM_GetSafeChatName(target, safeName, sizeof(safeName));
+            Chat(challenger, "%T", "PvP Invite Expired Challenger", challenger, safeName);
         }
     }
 
@@ -2006,7 +2055,9 @@ public Action Timer_PvPTurnTimeout(Handle timer, any userId)
     Chat(client, "%T", "PvP Turn Timeout Self", client);
     if (IsValidClient(opponent) && g_iMode[opponent] == BJMODE_PVP)
     {
-        Chat(opponent, "%T", "PvP Turn Timeout Opponent", opponent, client);
+        char safeName[MAX_NAME_LENGTH];
+        USM_GetSafeChatName(client, safeName, sizeof(safeName));
+        Chat(opponent, "%T", "PvP Turn Timeout Opponent", opponent, safeName);
     }
 
     PvPPlayerStand(client);
@@ -2028,7 +2079,11 @@ void AcceptPvPInvite(int client)
     if (g_iMode[client] != BJMODE_NONE || g_iMode[challenger] != BJMODE_NONE)
     {
         Chat(client, "%T", "PvP Accept Busy", client);
-        Chat(challenger, "%T", "PvP Accept Busy Challenger", challenger, client);
+        {
+            char safeName[MAX_NAME_LENGTH];
+            USM_GetSafeChatName(client, safeName, sizeof(safeName));
+            Chat(challenger, "%T", "PvP Accept Busy Challenger", challenger, safeName);
+        }
         ClearInvite(client);
         return;
     }
@@ -2036,7 +2091,11 @@ void AcceptPvPInvite(int client)
     if (!ValidateBet(client, bet, false) || !ValidateBet(challenger, bet, false))
     {
         Chat(client, "%T", "PvP Accept Failed Credits", client);
-        Chat(challenger, "%T", "PvP Accept Failed Challenger", challenger, client);
+        {
+            char safeName[MAX_NAME_LENGTH];
+            USM_GetSafeChatName(client, safeName, sizeof(safeName));
+            Chat(challenger, "%T", "PvP Accept Failed Challenger", challenger, safeName);
+        }
         ClearInvite(client);
         return;
     }
@@ -2064,7 +2123,9 @@ void DeclinePvPInvite(int client)
 
     if (IsValidClient(challenger))
     {
-        Chat(challenger, "%T", "PvP Invite Declined", challenger, client);
+        char safeName[MAX_NAME_LENGTH];
+        USM_GetSafeChatName(client, safeName, sizeof(safeName));
+        Chat(challenger, "%T", "PvP Invite Declined", challenger, safeName);
     }
     Chat(client, "%T", "PvP You Declined", client);
     ClearInvite(client);
@@ -2096,8 +2157,16 @@ void StartPvPRound(int challenger, int opponent, int bet)
 
     char sBet[32];
     FormatCredits(bet, sBet, sizeof(sBet));
-    Chat(challenger, "%T", "PvP Round Started Challenger", challenger, opponent, sBet);
-    Chat(opponent, "%T", "PvP Round Started Opponent", opponent, challenger, sBet);
+    {
+        char safeName[MAX_NAME_LENGTH];
+        USM_GetSafeChatName(opponent, safeName, sizeof(safeName));
+        Chat(challenger, "%T", "PvP Round Started Challenger", challenger, safeName, sBet);
+    }
+    {
+        char safeName[MAX_NAME_LENGTH];
+        USM_GetSafeChatName(challenger, safeName, sizeof(safeName));
+        Chat(opponent, "%T", "PvP Round Started Opponent", opponent, safeName, sBet);
+    }
 
     if (IsNaturalBlackjack(g_iPvPCards[challenger], g_iPvPCount[challenger]) || IsNaturalBlackjack(g_iPvPCards[opponent], g_iPvPCount[opponent]))
     {
@@ -2362,8 +2431,16 @@ void ResolvePvPRound(int anyClient)
         g_iWinStreak[client] = 0;
         g_iWinStreak[opponent] = 0;
 
-        Chat(client, "%T", "PvP Result Push", client, opponent, handA, handB);
-        Chat(opponent, "%T", "PvP Result Push", opponent, client, handB, handA);
+        {
+            char safeName[MAX_NAME_LENGTH];
+            USM_GetSafeChatName(opponent, safeName, sizeof(safeName));
+            Chat(client, "%T", "PvP Result Push", client, safeName, handA, handB);
+        }
+        {
+            char safeName[MAX_NAME_LENGTH];
+            USM_GetSafeChatName(client, safeName, sizeof(safeName));
+            Chat(opponent, "%T", "PvP Result Push", opponent, safeName, handB, handA);
+        }
         { char hist[192]; Format(hist, sizeof(hist), "%T", "History PvP Push", client, opponent); AddHistory(client, "%s", hist); }
         { char hist[192]; Format(hist, sizeof(hist), "%T", "History PvP Push", opponent, client); AddHistory(opponent, "%s", hist); }
         PlayClientSound(client, BJ_SOUND_PUSH);
@@ -2413,8 +2490,16 @@ void ResolvePvPRound(int anyClient)
             strcopy(loserHand, sizeof(loserHand), handA);
         }
 
-        Chat(winner, "%T", "PvP Result Win", winner, loser, sPot, winnerHand, loserHand);
-        Chat(loser, "%T", "PvP Result Lose", loser, winner, sPot, loserHand, winnerHand);
+        {
+            char safeName[MAX_NAME_LENGTH];
+            USM_GetSafeChatName(loser, safeName, sizeof(safeName));
+            Chat(winner, "%T", "PvP Result Win", winner, safeName, sPot, winnerHand, loserHand);
+        }
+        {
+            char safeName[MAX_NAME_LENGTH];
+            USM_GetSafeChatName(winner, safeName, sizeof(safeName));
+            Chat(loser, "%T", "PvP Result Lose", loser, safeName, sPot, loserHand, winnerHand);
+        }
         { char hist[192]; Format(hist, sizeof(hist), "%T", "History PvP Win", winner, loser, sPot); AddHistory(winner, "%s", hist); }
         { char hist[192]; Format(hist, sizeof(hist), "%T", "History PvP Lose", loser, winner, sPot); AddHistory(loser, "%s", hist); }
         PlayClientSound(winner, BJ_SOUND_WIN);
@@ -3324,7 +3409,11 @@ bool TableJoin(int client, int bet)
     TableRebuildOrder();
     char sBet[32];
     FormatCredits(bet, sBet, sizeof(sBet));
-    CPrintToChatAll("%s %t", BJ_CHAT_TAG, "Table Join Notice", client, sBet);
+    {
+        char safeName[MAX_NAME_LENGTH];
+        USM_GetSafeChatName(client, safeName, sizeof(safeName));
+        CPrintToChatAll("%s %t", BJ_CHAT_TAG, "Table Join Notice", safeName, sBet);
+    }
 
     TableMaybeScheduleStart();
     TableAnnounceState();
@@ -3350,7 +3439,11 @@ void TableLeave(int client, bool showMenu)
             TryGiveBlackjackCredits(client, refund, true, "table_leave_refund");
         }
 
-    CPrintToChatAll("%s %t", BJ_CHAT_TAG, "Table Left", client);
+    {
+        char safeName[MAX_NAME_LENGTH];
+        USM_GetSafeChatName(client, safeName, sizeof(safeName));
+        CPrintToChatAll("%s %t", BJ_CHAT_TAG, "Table Left", safeName);
+    }
         TableRemoveSeat(client);
         TableRebuildOrder();
 
@@ -3449,7 +3542,11 @@ void StartTableRound()
         }
 
         ChatError(client, "%T", "Error Take Credits", client);
-        CPrintToChatAll("%s %t", BJ_CHAT_TAG, "Table Removed No Credits", client);
+        {
+            char safeName[MAX_NAME_LENGTH];
+            USM_GetSafeChatName(client, safeName, sizeof(safeName));
+            CPrintToChatAll("%s %t", BJ_CHAT_TAG, "Table Removed No Credits", safeName);
+        }
         TableRemoveSeat(client);
     }
 
@@ -3527,7 +3624,11 @@ void TableBeginTurn()
         return;
     }
 
-    CPrintToChatAll("%s %t", BJ_CHAT_TAG, "Table Turn Notice", client);
+    {
+        char safeName[MAX_NAME_LENGTH];
+        USM_GetSafeChatName(client, safeName, sizeof(safeName));
+        CPrintToChatAll("%s %t", BJ_CHAT_TAG, "Table Turn Notice", safeName);
+    }
     g_hTableTurnTimer = CreateTimer(BJ_TABLE_TURN_TIME, Timer_TableTurn, GetClientUserId(client));
     TableAnnounceState();
 }

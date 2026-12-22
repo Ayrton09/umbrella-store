@@ -148,9 +148,7 @@ void HighlightChatCommands(const char[] input, char[] output, int maxlen)
 // no { } so a player cannot write colour tags either.
 void SanitizeChatRenderInput(char[] buffer, int maxlen)
 {
-    USM_SanitizeChatText(buffer, maxlen);
-    ReplaceString(buffer, maxlen, "{", "(");
-    ReplaceString(buffer, maxlen, "}", ")");
+    USM_SanitizeChatRender(buffer, maxlen);
 }
 
 // Player names reach chat through phrases that are colour-tagged afterwards, so
@@ -159,14 +157,7 @@ void SanitizeChatRenderInput(char[] buffer, int maxlen)
 // player's name to another take a sanitized name via %s instead of %N.
 void GetSafeClientName(int client, char[] buffer, int maxlen)
 {
-    if (client < 1 || client > MaxClients || !IsClientInGame(client))
-    {
-        strcopy(buffer, maxlen, "?");
-        return;
-    }
-
-    GetClientName(client, buffer, maxlen);
-    SanitizeChatRenderInput(buffer, maxlen);
+    USM_GetSafeChatName(client, buffer, maxlen);
 }
 
 void ReplaceColorTags(char[] buffer, int maxlen)
@@ -344,33 +335,37 @@ Action ProcessChat(int client, bool isTeamChat)
         return Plugin_Continue;
     }
 
-    char clientName[64], safeText[256], finalMsg[384], prefix[64] = "";
-    GetClientName(client, clientName, sizeof(clientName));
-    SanitizeChatRenderInput(clientName, sizeof(clientName));
-    if (clientName[0] == '\0')
-    {
-        strcopy(clientName, sizeof(clientName), "?");
-    }
+    char clientName[64], safeText[256], message[320];
+    GetSafeClientName(client, clientName, sizeof(clientName));
     strcopy(safeText, sizeof(safeText), text);
     SanitizeChatRenderInput(safeText, sizeof(safeText));
+    Format(message, sizeof(message), "%s %s%s{default} : %s%s", tag, nameColor, clientName, chatColor, safeText);
 
-    if (!IsPlayerAlive(client))
+    // Same as the game: spectators are not shown as dead, and their team chat
+    // only carries the team name.
+    int team = GetClientTeam(client);
+    char statePhrase[32] = "";
+    if (team == 1)
     {
-        StrCat(prefix, sizeof(prefix), " {default}*MUERTO*");
+        if (!isTeamChat)
+        {
+            strcopy(statePhrase, sizeof(statePhrase), "Chat Spectator");
+        }
+    }
+    else if (!IsPlayerAlive(client))
+    {
+        strcopy(statePhrase, sizeof(statePhrase), "Chat Dead");
     }
 
-    if (isTeamChat)
+    char teamPhrase[32];
+    switch (team)
     {
-        char teamName[64];
-        char teamPrefix[80];
-        GetReadableTeamName(client, teamName, sizeof(teamName));
-        SanitizeChatRenderInput(teamName, sizeof(teamName));
-        Format(teamPrefix, sizeof(teamPrefix), " {default}(%s)", teamName);
-        StrCat(prefix, sizeof(prefix), teamPrefix);
+        case 2: strcopy(teamPhrase, sizeof(teamPhrase), "Chat Team Terrorist");
+        case 3: strcopy(teamPhrase, sizeof(teamPhrase), "Chat Team Counter-Terrorist");
+        default: strcopy(teamPhrase, sizeof(teamPhrase), "Chat Team Spectator");
     }
 
-    Format(finalMsg, sizeof(finalMsg), "%s%s %s%s{default} : %s%s", prefix, tag, nameColor, clientName, chatColor, safeText);
-
+    // The labels are in the language of whoever reads the line.
     for (int i = 1; i <= MaxClients; i++)
     {
         if (!IsValidHumanClient(i))
@@ -378,11 +373,25 @@ Action ProcessChat(int client, bool isTeamChat)
             continue;
         }
 
-        if (isTeamChat && GetClientTeam(i) != GetClientTeam(client))
+        if (isTeamChat && GetClientTeam(i) != team)
         {
             continue;
         }
 
+        char prefix[192] = "", label[80], finalMsg[512];
+        if (statePhrase[0] != '\0')
+        {
+            Format(label, sizeof(label), "%T", statePhrase, i);
+            Format(prefix, sizeof(prefix), " {default}%s", label);
+        }
+
+        if (isTeamChat)
+        {
+            Format(label, sizeof(label), "%T", teamPhrase, i);
+            Format(prefix, sizeof(prefix), "%s {default}(%s)", prefix, label);
+        }
+
+        Format(finalMsg, sizeof(finalMsg), "%s%s", prefix, message);
         CPrintToChatEx(i, client, "%s", finalMsg);
     }
 

@@ -57,13 +57,13 @@
 
     "CF Duel Cancelled Vs"
     {
-        "es" "El duelo contra %N fue cancelado."
-        "en" "The duel against %N was cancelled."
-        "ru" "Дуэль против %N была отменена."
-        "chi" "与 %N 的决斗被取消。"
-        "pt" "O duelo contra %N foi cancelado."
-        "fr" "Le duel contre %N a été annulé."
-        "de" "Das Duell gegen %N wurde abgesagt."
+        "es" "El duelo contra %s fue cancelado."
+        "en" "The duel against %s was cancelled."
+        "ru" "Дуэль против %s была отменена."
+        "chi" "与 %s 的决斗被取消。"
+        "pt" "O duelo contra %s foi cancelado."
+        "fr" "Le duel contre %s a été annulé."
+        "de" "Das Duell gegen %s wurde abgesagt."
     }
 
     "CF Opponent Debit Failed"
@@ -90,13 +90,13 @@
 
     "CF PvP Start Broadcast"
     {
-        "es" "Coinflip VS: %N vs %N por %d creditos cada uno."
-        "en" "Coinflip VS: %N vs %N for %d credits each."
-        "ru" "Coinflip VS: %N против %N по %d кредитов каждый."
-        "chi" "Coinflip VS：%N 与 %N 各获得 %d 学分。"
-        "pt" "Coinflip VS: %N vs %N para %d créditos cada."
-        "fr" "Coinflip VS : %N contre %N pour %d crédits chacun."
-        "de" "Coinflip VS: %N vs. %N für jeweils %d Credits."
+        "es" "Coinflip VS: %s vs %s por %d creditos cada uno."
+        "en" "Coinflip VS: %s vs %s for %d credits each."
+        "ru" "Coinflip VS: %s против %s по %d кредитов каждый."
+        "chi" "Coinflip VS：%s 与 %s 各获得 %d 学分。"
+        "pt" "Coinflip VS: %s vs %s para %d créditos cada."
+        "fr" "Coinflip VS : %s contre %s pour %d crédits chacun."
+        "de" "Coinflip VS: %s vs. %s für jeweils %d Credits."
     }
 
     "CF Invalid Bet Input"
@@ -354,13 +354,13 @@
 
     "CF Target Not Enough Credits"
     {
-        "es" "%N no tiene creditos suficientes para esa apuesta."
-        "en" "%N does not have enough credits for that bet."
-        "ru" "У %N недостаточно кредитов для этой ставки."
-        "chi" "%N 没有足够的积分来进行该投注。"
-        "pt" "%N não tem créditos suficientes para essa aposta."
-        "fr" "%N n'a pas assez de crédits pour ce pari."
-        "de" "%N verfügt nicht über genügend Credits für diese Wette."
+        "es" "%s no tiene creditos suficientes para esa apuesta."
+        "en" "%s does not have enough credits for that bet."
+        "ru" "У %s недостаточно кредитов для этой ставки."
+        "chi" "%s 没有足够的积分来进行该投注。"
+        "pt" "%s não tem créditos suficientes para essa aposta."
+        "fr" "%s n'a pas assez de crédits pour ce pari."
+        "de" "%s verfügt nicht über genügend Credits für diese Wette."
     }
 
     "CF Someone Already Rolling"
@@ -409,24 +409,24 @@
 
     "CF Challenge Sent"
     {
-        "es" "Desafiaste a %N por %d creditos."
-        "en" "You challenged %N for %d credits."
-        "ru" "Вы бросили вызов %N на %d кредитов."
-        "chi" "您向 %N 发起挑战，获得 %d 学分。"
-        "pt" "Você desafiou %N por %d créditos."
-        "fr" "Vous avez défié %N pour %d crédits."
-        "de" "Sie haben %N um %d Credits herausgefordert."
+        "es" "Desafiaste a %s por %d creditos."
+        "en" "You challenged %s for %d credits."
+        "ru" "Вы бросили вызов %s на %d кредитов."
+        "chi" "您向 %s 发起挑战，获得 %d 学分。"
+        "pt" "Você desafiou %s por %d créditos."
+        "fr" "Vous avez défié %s pour %d crédits."
+        "de" "Sie haben %s um %d Credits herausgefordert."
     }
 
     "CF Challenge Received"
     {
-        "es" "%N te desafio a un Coinflip por %d creditos."
-        "en" "%N challenged you to Coinflip for %d credits."
-        "ru" "%N предложил вам сыграть в Coinflip на %d кредитов."
-        "chi" "%N 向您向 Coinflip 发起挑战，要求获得 %d 积分。"
-        "pt" "%N desafiou você para o Coinflip por %d créditos."
-        "fr" "%N vous a mis au défi de jouer à Coinflip pour %d crédits."
-        "de" "%N hat Sie zum Coinflip für %d Credits herausgefordert."
+        "es" "%s te desafio a un Coinflip por %d creditos."
+        "en" "%s challenged you to Coinflip for %d credits."
+        "ru" "%s предложил вам сыграть в Coinflip на %d кредитов."
+        "chi" "%s 向您向 Coinflip 发起挑战，要求获得 %d 积分。"
+        "pt" "%s desafiou você para o Coinflip por %d créditos."
+        "fr" "%s vous a mis au défi de jouer à Coinflip pour %d crédits."
+        "de" "%s hat Sie zum Coinflip für %d Credits herausgefordert."
     }
 
     "CF Challenge Expired"
@@ -442,13 +442,13 @@
 
     "CF Challenge No Response"
     {
-        "es" "%N no respondio a tiempo el desafio."
-        "en" "%N did not answer the challenge in time."
-        "ru" "%N не ответил на вызов вовремя."
-        "chi" "%N 没有及时回答挑战。"
-        "pt" "%N não respondeu ao desafio a tempo."
-        "fr" "%N n'a pas répondu au défi à temps."
-        "de" "%N hat die Herausforderung nicht rechtzeitig beantwortet."
+        "es" "%s no respondio a tiempo el desafio."
+        "en" "%s did not answer the challenge in time."
+        "ru" "%s не ответил на вызов вовремя."
+        "chi" "%s 没有及时回答挑战。"
+        "pt" "%s não respondeu ao desafio a tempo."
+        "fr" "%s n'a pas répondu au défi à temps."
+        "de" "%s hat die Herausforderung nicht rechtzeitig beantwortet."
     }
 
     "CF Challenge Cancelled"
@@ -464,13 +464,13 @@
 
     "CF Challenge ToTarget Cancelled"
     {
-        "es" "El desafio a %N fue cancelado."
-        "en" "The challenge to %N was cancelled."
-        "ru" "Вызов %N был отменен."
-        "chi" "对 %N 的挑战已取消。"
-        "pt" "O desafio para %N foi cancelado."
-        "fr" "Le défi de %N a été annulé."
-        "de" "Die Herausforderung an %N wurde abgebrochen."
+        "es" "El desafio a %s fue cancelado."
+        "en" "The challenge to %s was cancelled."
+        "ru" "Вызов %s был отменен."
+        "chi" "对 %s 的挑战已取消。"
+        "pt" "O desafio para %s foi cancelado."
+        "fr" "Le défi de %s a été annulé."
+        "de" "Die Herausforderung an %s wurde abgebrochen."
     }
 
     "CF House Win"
@@ -486,13 +486,13 @@
 
     "CF Big Win Broadcast"
     {
-        "es" "%N gano %d creditos en Coinflip."
-        "en" "%N won %d credits in Coinflip."
-        "ru" "%N выиграл %d кредитов в Coinflip."
-        "chi" "%N 在 Coinflip 中赢得了 %d 积分。"
-        "pt" "%N ganhou %d créditos no Coinflip."
-        "fr" "%N a gagné %d crédits dans Coinflip."
-        "de" "%N hat %d Credits in Coinflip gewonnen."
+        "es" "%s gano %d creditos en Coinflip."
+        "en" "%s won %d credits in Coinflip."
+        "ru" "%s выиграл %d кредитов в Coinflip."
+        "chi" "%s 在 Coinflip 中赢得了 %d 积分。"
+        "pt" "%s ganhou %d créditos no Coinflip."
+        "fr" "%s a gagné %d crédits dans Coinflip."
+        "de" "%s hat %d Credits in Coinflip gewonnen."
     }
 
     "CF House Lose"
@@ -508,13 +508,13 @@
 
     "CF PvP Winner Broadcast"
     {
-        "es" "Coinflip VS: %N le gano a %N y se llevo %d creditos."
-        "en" "Coinflip VS: %N beat %N and took %d credits."
-        "ru" "Coinflip VS: %N победил %N и получил %d кредитов."
-        "chi" "Coinflip VS：%N 击败 %N 并获得 %d 学分。"
-        "pt" "Coinflip VS: %N venceu %N e recebeu %d créditos."
-        "fr" "Coinflip VS : %N a battu %N et a pris %d crédits."
-        "de" "Coinflip VS: %N besiegte %N und nahm %d Credits."
+        "es" "Coinflip VS: %s le gano a %s y se llevo %d creditos."
+        "en" "Coinflip VS: %s beat %s and took %d credits."
+        "ru" "Coinflip VS: %s победил %s и получил %d кредитов."
+        "chi" "Coinflip VS：%s 击败 %s 并获得 %d 学分。"
+        "pt" "Coinflip VS: %s venceu %s e recebeu %d créditos."
+        "fr" "Coinflip VS : %s a battu %s et a pris %d crédits."
+        "de" "Coinflip VS: %s besiegte %s und nahm %d Credits."
     }
 
     "CF PvP Opponent Disconnected"

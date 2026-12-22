@@ -5,6 +5,7 @@
 #include <sdktools>
 #include <umbrella_store>
 #include <umbrella_store_downloads>
+#include <umbrella_store_chat>
 #include <multicolors>
 
 #define US_CHAT_TAG " {green}[Umbrella Store]{default}"
@@ -15,7 +16,7 @@ public Plugin myinfo =
     name = "[Umbrella Store] Giveaway",
     author = "Ayrton09",
     description = "Giveaway global con animacion HUD para Umbrella Store",
-    version = "1.6.9",
+    version = "1.7.0",
     url = ""
 };
 
@@ -812,7 +813,7 @@ void FinishGiveaway()
     }
 
     char winnerName[MAX_NAME_LENGTH];
-    GetClientName(winner, winnerName, sizeof(winnerName));
+    USM_GetSafeChatName(winner, winnerName, sizeof(winnerName));
 
     ShowGiveawayHudWinner(winnerName, 0, 255, 120);
     PlayWinnerSound();
@@ -888,7 +889,7 @@ public Action Command_Giveaway(int client, int args)
     char starterName[MAX_NAME_LENGTH];
     if (client > 0 && IsClientInGame(client))
     {
-        GetClientName(client, starterName, sizeof(starterName));
+        USM_GetSafeChatName(client, starterName, sizeof(starterName));
     }
     else
     {

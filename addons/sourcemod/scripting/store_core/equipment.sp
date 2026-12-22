@@ -230,29 +230,6 @@ void CaptureClientDefaultModel(int client)
     }
 }
 
-void GetReadableTeamName(int client, char[] buffer, int maxlen)
-{
-    int team = GetClientTeam(client);
-    buffer[0] = '\0';
-
-    if (team > 0)
-    {
-        GetTeamName(team, buffer, maxlen);
-    }
-
-    if (buffer[0] == '\0')
-    {
-        if (team <= 1)
-        {
-            strcopy(buffer, maxlen, "Spectator");
-        }
-        else
-        {
-            Format(buffer, maxlen, "Team %d", team);
-        }
-    }
-}
-
 bool ArePlayerSkinsEnabled()
 {
     return IsStoreEnabled() && (gCvarEnablePlayerSkins == null || gCvarEnablePlayerSkins.BoolValue);

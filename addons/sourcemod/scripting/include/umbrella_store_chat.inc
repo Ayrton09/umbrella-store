@@ -176,3 +176,33 @@ stock bool USM_IsHiddenCodepoint(const char[] buffer, int pos, int seqLen)
 
     return false;
 }
+
+/**
+ * Player text or names that end up in a chat line whose {colour} tags are
+ * parsed afterwards: cleaned, and without { } so a player cannot write tags.
+ */
+stock void USM_SanitizeChatRender(char[] buffer, int maxlen)
+{
+    USM_SanitizeChatText(buffer, maxlen);
+    ReplaceString(buffer, maxlen, "{", "(");
+    ReplaceString(buffer, maxlen, "}", ")");
+}
+
+/**
+ * Player name that is safe to print in chat. "?" when there is no such client
+ * or nothing is left of the name.
+ */
+stock void USM_GetSafeChatName(int client, char[] buffer, int maxlen)
+{
+    buffer[0] = '\0';
+    if (client >= 1 && client <= MaxClients && IsClientConnected(client))
+    {
+        GetClientName(client, buffer, maxlen);
+        USM_SanitizeChatRender(buffer, maxlen);
+    }
+
+    if (buffer[0] == '\0')
+    {
+        strcopy(buffer, maxlen, "?");
+    }
+}

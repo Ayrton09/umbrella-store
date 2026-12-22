@@ -1,31 +1,22 @@
 "Items"
 {
-    "skin_ct_operator"
+    // Terrorist skin
+    "bocchi"
     {
-        "name"                  "CT Operator"
-        "type"                  "skin"
-        "category"              "skins"
-        "description"           "Example Counter-Terrorist player skin."
-        "model"                 "models/player/custom/example_ct/example_ct.mdl"
-        "price"                 "25000"
-        "sale_price"            "12000"
-        "team"                  "3"
-        "rarity"                "rare"
-        "sort_order"            "10"
-        "bundle_id"             "starter_skins"
-        "sell_percent_override" "55"
+        "name"  "Bocchi"
+        "type"  "skin"
+        "model" "models/player/custom/bocchi_v2/bocchi_v2.mdl"
+        "price" "25000"
+        "team"  "2"
     }
 
-    "skin_t_raider"
+    // Counter-terrorist skin
+    "ct_operator"
     {
-        "name"        "T Raider"
-        "type"        "skin"
-        "category"    "skins"
-        "description" "Example Terrorist player skin."
-        "model"       "models/player/custom/example_t/example_t.mdl"
-        "price"       "25000"
-        "team"        "2"
-        "rarity"      "rare"
-        "sort_order"  "20"
+        "name"  "CT Operator"
+        "type"  "skin"
+        "model" "models/player/custom/ct_operator/ct_operator.mdl"
+        "price" "25000"
+        "team"  "3"
     }
 }

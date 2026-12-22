@@ -527,7 +527,7 @@ public any Native_US_GetItemMetadata(Handle plugin, int numParams)
 
 public any Native_US_IsDatabaseReady(Handle plugin, int numParams)
 {
-    return (g_DB != null && g_bLateDatabaseReady);
+    return (g_DB != null && g_bLateDatabaseReady && !g_bDbDown);
 }
 
 public any Native_US_GetDatabaseConfig(Handle plugin, int numParams)

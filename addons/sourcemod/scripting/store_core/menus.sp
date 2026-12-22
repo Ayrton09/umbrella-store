@@ -489,7 +489,10 @@ bool ItemMatchesBrowseFilter(const StoreItem item, const char[] targetType, int 
         return false;
     }
 
-    if (categoryFilter[0] != '\0' && !StrEqual(item.category, categoryFilter, false))
+    // An item without its own category uses the default one of its type.
+    char category[32];
+    GetItemCategory(item, category, sizeof(category));
+    if (categoryFilter[0] != '\0' && !StrEqual(category, categoryFilter, false))
     {
         return false;
     }

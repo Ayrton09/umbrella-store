@@ -274,14 +274,17 @@ bool LoadQuestProgressSnapshot(int client, ArrayList rows, StringMap indexMap, i
         ... "WHERE q.steamid = '%s'",
         safeSteamId);
 
-    SQL_LockDatabase(g_DB);
+    if (!LockStoreDatabase())
+    {
+        return false;
+    }
     DBResultSet results = SQL_Query(g_DB, query);
     if (results == null)
     {
         char error[256];
         SQL_GetError(g_DB, error, sizeof(error));
         LogStoreError("LoadQuestProgressSnapshot", error);
-        SQL_UnlockDatabase(g_DB);
+        UnlockStoreDatabase();
         return false;
     }
 
@@ -311,7 +314,7 @@ bool LoadQuestProgressSnapshot(int client, ArrayList rows, StringMap indexMap, i
     }
 
     delete results;
-    SQL_UnlockDatabase(g_DB);
+    UnlockStoreDatabase();
     return true;
 }
 
@@ -449,14 +452,17 @@ bool GetQuestProgressState(int client, const char[] questId, int &progress, int 
         "SELECT progress, completed_at, rewarded_at FROM store_player_quests WHERE steamid = '%s' AND quest_id = '%s'",
         safeSteamId, safeQuestId);
 
-    SQL_LockDatabase(g_DB);
+    if (!LockStoreDatabase())
+    {
+        return false;
+    }
     DBResultSet results = SQL_Query(g_DB, query);
     if (results == null)
     {
         char error[256];
         SQL_GetError(g_DB, error, sizeof(error));
         LogStoreError("GetQuestProgressState", error);
-        SQL_UnlockDatabase(g_DB);
+        UnlockStoreDatabase();
         return false;
     }
 
@@ -468,7 +474,7 @@ bool GetQuestProgressState(int client, const char[] questId, int &progress, int 
     }
 
     delete results;
-    SQL_UnlockDatabase(g_DB);
+    UnlockStoreDatabase();
     return true;
 }
 
@@ -493,14 +499,17 @@ bool GetQuestCompletionCount(int client, const char[] questId, int &count)
         "SELECT completion_count FROM store_player_quest_counts WHERE steamid = '%s' AND quest_id = '%s'",
         safeSteamId, safeQuestId);
 
-    SQL_LockDatabase(g_DB);
+    if (!LockStoreDatabase())
+    {
+        return false;
+    }
     DBResultSet results = SQL_Query(g_DB, query);
     if (results == null)
     {
         char error[256];
         SQL_GetError(g_DB, error, sizeof(error));
         LogStoreError("GetQuestCompletionCount", error);
-        SQL_UnlockDatabase(g_DB);
+        UnlockStoreDatabase();
         return false;
     }
 
@@ -510,7 +519,7 @@ bool GetQuestCompletionCount(int client, const char[] questId, int &count)
     }
 
     delete results;
-    SQL_UnlockDatabase(g_DB);
+    UnlockStoreDatabase();
     return true;
 }
 
@@ -996,7 +1005,7 @@ void ShowQuestListMenu(int client, const char[] categoryFilter)
 
         if (rewardedAt > 0)
         {
-            Format(display, sizeof(display), "%T", "Quest Entry Completed", client, questTitle, definition.goal, definition.goal, rewardText);
+            Format(display, sizeof(display), "%T", "Quest Entry Completed", client, questTitle, rewardText);
         }
         else if (lockedByWindow || lockedByRequirement || maxedOut)
         {

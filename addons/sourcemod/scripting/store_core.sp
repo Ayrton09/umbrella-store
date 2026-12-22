@@ -20,6 +20,9 @@
 // =========================================================================
 #define STORE_DB_CONFIG          "store"
 #define STORE_DB_RETRY_SECONDS   30
+#define STORE_DB_PROBE_SECONDS   5.0
+#define STORE_DB_SLOW_SECONDS    1.0
+#define STORE_LOAD_RETRY_SECONDS 15.0
 #define STORE_ITEMS_CONFIG       "configs/umbrella_store/umbrella_store_items.txt"
 #define STORE_ITEMS_DIR          "configs/umbrella_store/items.d"
 #define STORE_QUESTS_CONFIG      "configs/umbrella_store/umbrella_store_quests.txt"
@@ -188,6 +191,10 @@ bool g_bItemCacheReady = false;
 Database g_DB = null;
 bool g_bDbConnecting = false;
 Handle g_hDbRetryTimer = null;
+int g_iDbLockDepth = 0;
+float g_fDbLockTime = 0.0;
+bool g_bDbDown = false;
+bool g_bDbRollbackPending = false;
 bool g_bIsMySQL = false;
 bool g_bLateDatabaseReady = false;
 bool g_bTableSetupFailed = false;
@@ -367,7 +374,7 @@ public Plugin myinfo =
     name = "[Umbrella Store] Core",
     author = "Ayrton09",
     description = "Core store module for Umbrella Store",
-    version = "1.6.9",
+    version = "1.7.0",
     url = ""
 };
 
@@ -497,6 +504,7 @@ public void OnPluginStart()
 
     RegisterBuiltinItemTypes();
     RegisterBuiltinStatKeys();
+    CreateTimer(STORE_LOAD_RETRY_SECONDS, Timer_LoadMissingPlayers, _, TIMER_REPEAT);
     LoadItemsConfig();
 
     if (LibraryExists("adminmenu"))
@@ -555,9 +563,9 @@ public void OnMapEnd()
 
 public void OnClientDisconnect(int client)
 {
-    if (!IsFakeClient(client) && g_bIsLoaded[client])
+    if (!IsFakeClient(client) && g_bIsLoaded[client] && !SavePlayer(client))
     {
-        SavePlayer(client);
+        SavePlayerQueued(client);
     }
 }
 

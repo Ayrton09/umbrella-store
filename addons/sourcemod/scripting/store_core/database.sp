@@ -45,6 +45,140 @@ bool GetDatabaseConfigName(char[] buffer, int maxlen)
     return (buffer[0] != '\0');
 }
 
+// Every blocking use of the connection goes through this pair. Two things can go
+// wrong when the database stops answering:
+// - SourceMod aborts a script that is blocked for too long, and the unlock that
+//   follows never runs. The connection would stay locked and every later query
+//   would wait for ever, so OnGameFrame releases a lock that outlived its frame.
+// - Each blocking query freezes the server until it times out. After a slow
+//   failure the store stops using the connection and probes it from the database
+//   thread until it answers.
+bool LockStoreDatabase()
+{
+    if (g_DB == null || (g_bDbDown && g_iDbLockDepth == 0))
+    {
+        return false;
+    }
+
+    if (g_iDbLockDepth == 0)
+    {
+        g_fDbLockTime = GetEngineTime();
+    }
+
+    // Counted first: the script can be aborted as soon as the lock is taken.
+    g_iDbLockDepth++;
+    SQL_LockDatabase(g_DB);
+    return true;
+}
+
+void UnlockStoreDatabase()
+{
+    SQL_UnlockDatabase(g_DB);
+    g_iDbLockDepth--;
+}
+
+public void OnGameFrame()
+{
+    if (g_iDbLockDepth > 0)
+    {
+        RecoverStoreDatabaseLock();
+    }
+}
+
+void RecoverStoreDatabaseLock()
+{
+    int depth = g_iDbLockDepth;
+    g_iDbLockDepth = 0;
+    for (int i = 0; i < depth; i++)
+    {
+        SQL_UnlockDatabase(g_DB);
+    }
+
+    // What was saved since the aborted transaction began may be rolled back.
+    for (int i = 1; i <= MaxClients; i++)
+    {
+        if (g_bIsLoaded[i])
+        {
+            g_bCreditsDirty[i] = true;
+        }
+    }
+
+    g_bDbRollbackPending = true;
+    MarkStoreDatabaseDown("a query was aborted by SourceMod for taking too long");
+}
+
+void MarkStoreDatabaseDown(const char[] reason)
+{
+    if (g_bDbDown)
+    {
+        return;
+    }
+
+    g_bDbDown = true;
+    LogError("%s The database is not answering (%s). Purchases, credit transfers and saves are paused until it does.", STORE_LOG_PREFIX, reason);
+    ProbeStoreDatabase();
+}
+
+void ProbeStoreDatabase()
+{
+    if (g_bDbRollbackPending)
+    {
+        // Fails harmlessly when no transaction was left open.
+        g_DB.Query(OnStoreDatabaseRollback, "ROLLBACK");
+    }
+    g_DB.Query(OnStoreDatabaseProbe, "SELECT 1");
+}
+
+public void OnStoreDatabaseRollback(Database db, DBResultSet results, const char[] error, any data)
+{
+}
+
+public void OnStoreDatabaseProbe(Database db, DBResultSet results, const char[] error, any data)
+{
+    if (db == null || results == null)
+    {
+        CreateTimer(STORE_DB_PROBE_SECONDS, Timer_ProbeStoreDatabase);
+        return;
+    }
+
+    g_bDbRollbackPending = false;
+    g_bDbDown = false;
+    LogMessage("%s The database is answering again.", STORE_LOG_PREFIX);
+    LoadMissingPlayers();
+}
+
+public Action Timer_ProbeStoreDatabase(Handle timer)
+{
+    ProbeStoreDatabase();
+    return Plugin_Stop;
+}
+
+// A player whose load failed (database down when they joined) would otherwise
+// have no store until they reconnect.
+void LoadMissingPlayers()
+{
+    if (!g_bLateDatabaseReady || g_bDbDown)
+    {
+        return;
+    }
+
+    char steamid[32];
+    for (int i = 1; i <= MaxClients; i++)
+    {
+        if (IsValidClientConnected(i) && !IsFakeClient(i) && !g_bIsLoaded[i] && !g_bIsLoading[i]
+            && GetClientSteamIdSafe(i, steamid, sizeof(steamid)))
+        {
+            LoadPlayer(i);
+        }
+    }
+}
+
+public Action Timer_LoadMissingPlayers(Handle timer)
+{
+    LoadMissingPlayers();
+    return Plugin_Continue;
+}
+
 void SaveDirtyPlayers()
 {
     for (int i = 1; i <= MaxClients; i++)
@@ -611,7 +745,8 @@ void CreatePlayerRow(int client)
 
     int initialCredits = (gCvarInitialCredits != null) ? gCvarInitialCredits.IntValue : 0;
     g_iCredits[client] = initialCredits;
-    g_bCreditsDirty[client] = false;
+    // Until the row exists the autosave is what creates it.
+    g_bCreditsDirty[client] = true;
 
     if (g_bIsMySQL)
     {
@@ -626,14 +761,21 @@ void CreatePlayerRow(int client)
             safeSteamId, safeName, initialCredits);
     }
 
-    SQL_LockDatabase(g_DB);
+    if (!LockStoreDatabase())
+    {
+        return;
+    }
     if (!SQL_FastQuery(g_DB, query))
     {
         char error[256];
         SQL_GetError(g_DB, error, sizeof(error));
         LogStoreError("CreatePlayerRow", error);
     }
-    SQL_UnlockDatabase(g_DB);
+    else
+    {
+        g_bCreditsDirty[client] = false;
+    }
+    UnlockStoreDatabase();
 }
 
 bool BuildPlayerUpsertQueryForCredits(int client, int creditsValue, char[] query, int maxlen)
@@ -676,7 +818,10 @@ bool BeginLockedStoreTransaction(const char[] where)
         return false;
     }
 
-    SQL_LockDatabase(g_DB);
+    if (!LockStoreDatabase())
+    {
+        return false;
+    }
     if (SQL_FastQuery(g_DB, "BEGIN"))
     {
         return true;
@@ -685,7 +830,7 @@ bool BeginLockedStoreTransaction(const char[] where)
     char error[256];
     SQL_GetError(g_DB, error, sizeof(error));
     LogStoreError(where, error);
-    SQL_UnlockDatabase(g_DB);
+    UnlockStoreDatabase();
     return false;
 }
 
@@ -719,7 +864,13 @@ bool ExecuteLockedStoreQuery(const char[] where, const char[] query, int expecte
 
 void RollbackLockedStoreTransaction(const char[] where)
 {
-    if (g_DB != null && !SQL_FastQuery(g_DB, "ROLLBACK"))
+    if (g_bDbDown)
+    {
+        // Another blocking query would only freeze the server again: the probe
+        // sends the ROLLBACK before the store uses the connection.
+        g_bDbRollbackPending = true;
+    }
+    else if (g_DB != null && !SQL_FastQuery(g_DB, "ROLLBACK"))
     {
         char error[256];
         SQL_GetError(g_DB, error, sizeof(error));
@@ -728,7 +879,7 @@ void RollbackLockedStoreTransaction(const char[] where)
 
     if (g_DB != null)
     {
-        SQL_UnlockDatabase(g_DB);
+        UnlockStoreDatabase();
     }
 }
 
@@ -743,7 +894,7 @@ bool CommitLockedStoreTransaction(const char[] where)
         return false;
     }
 
-    SQL_UnlockDatabase(g_DB);
+    UnlockStoreDatabase();
     return true;
 }
 
@@ -780,16 +931,19 @@ bool EnsureSharedTableInternal(const char[] tableId, const char[] mysqlQuery, co
         return false;
     }
 
-    SQL_LockDatabase(g_DB);
+    if (!LockStoreDatabase())
+    {
+        return false;
+    }
     if (!SQL_FastQuery(g_DB, query))
     {
         char error[256];
         SQL_GetError(g_DB, error, sizeof(error));
         LogStoreError("EnsureSharedTableInternal", error);
-        SQL_UnlockDatabase(g_DB);
+        UnlockStoreDatabase();
         return false;
     }
-    SQL_UnlockDatabase(g_DB);
+    UnlockStoreDatabase();
 
     g_mEnsuredTables.SetValue(tableId, 1);
     return true;
@@ -874,16 +1028,19 @@ bool SavePlayer(int client)
         return false;
     }
 
-    SQL_LockDatabase(g_DB);
+    if (!LockStoreDatabase())
+    {
+        return false;
+    }
     if (!SQL_FastQuery(g_DB, query))
     {
         char error[256];
         SQL_GetError(g_DB, error, sizeof(error));
         LogStoreError("SavePlayerSync", error);
-        SQL_UnlockDatabase(g_DB);
+        UnlockStoreDatabase();
         return false;
     }
-    SQL_UnlockDatabase(g_DB);
+    UnlockStoreDatabase();
 
     if (g_iCredits[client] == creditsSnapshot)
     {
@@ -891,6 +1048,18 @@ bool SavePlayer(int client)
     }
 
     return true;
+}
+
+// Last save of a player who is leaving, when the blocking one was not possible:
+// queued on the database thread, so it neither freezes the server nor needs the
+// player to stay.
+void SavePlayerQueued(int client)
+{
+    char query[512];
+    if (g_DB != null && BuildPlayerUpsertQueryForCredits(client, g_iCredits[client], query, sizeof(query)))
+    {
+        g_DB.Query(DummyCallback, query);
+    }
 }
 
 void SaveInventoryEquipState(int client, const char[] itemId, int equipped)
@@ -913,12 +1082,15 @@ void SaveInventoryEquipState(int client, const char[] itemId, int equipped)
         "UPDATE store_inventory SET is_equipped = %d WHERE steamid = '%s' AND item_id = '%s'",
         equipped, safeSteamId, safeItemId);
 
-    SQL_LockDatabase(g_DB);
+    if (!LockStoreDatabase())
+    {
+        return;
+    }
     if (!SQL_FastQuery(g_DB, query))
     {
         char error[256];
         SQL_GetError(g_DB, error, sizeof(error));
         LogStoreError("SaveInventoryEquipState", error);
     }
-    SQL_UnlockDatabase(g_DB);
+    UnlockStoreDatabase();
 }

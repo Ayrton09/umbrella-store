@@ -117,6 +117,13 @@ void LogStoreError(const char[] where, const char[] error)
     if (error[0] != '\0')
     {
         LogError("%s %s: %s", STORE_LOG_PREFIX, where, error);
+
+        // A blocking query that failed slowly: the database is unreachable, and
+        // the next one would freeze the server just as long.
+        if (g_iDbLockDepth > 0 && GetEngineTime() - g_fDbLockTime > STORE_DB_SLOW_SECONDS)
+        {
+            MarkStoreDatabaseDown(error);
+        }
     }
 }
 

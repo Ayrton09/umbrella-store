@@ -5,6 +5,7 @@
 #include <sdktools>
 #include <umbrella_store>
 #include <umbrella_store_module_utils>
+#include <umbrella_store_chat>
 #include <umbrella_store_owed>
 #include <multicolors>
 
@@ -33,7 +34,7 @@ public Plugin myinfo =
     name = "[Umbrella Store] Casino - Roulette",
     author = "Ayrton09",
     description = "Roulette module for Umbrella Store",
-    version = "1.6.9",
+    version = "1.7.0",
     url = ""
 };
 
@@ -1029,7 +1030,11 @@ void ResolveSpinResult(int client)
         {
             char netText[32];
             FormatNumberDots(net, netText, sizeof(netText));
-            RoulettePrintAll("%t", "Roulette Big Win Announce", client, netText, choiceText, result, colorText);
+            {
+                char safeName[MAX_NAME_LENGTH];
+                USM_GetSafeChatName(client, safeName, sizeof(safeName));
+                RoulettePrintAll("%t", "Roulette Big Win Announce", safeName, netText, choiceText, result, colorText);
+            }
         }
     }
     else

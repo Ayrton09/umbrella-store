@@ -5,6 +5,7 @@
 #include <sdktools>
 #include <umbrella_store>
 #include <umbrella_store_module_utils>
+#include <umbrella_store_chat>
 #include <umbrella_store_owed>
 #include <multicolors>
 
@@ -24,7 +25,7 @@ public Plugin myinfo =
     name        = "[Umbrella Store] Casino - Coinflip",
     author      = "Ayrton09",
     description = "Coinflip contra la casa y versus jugador para Umbrella Store",
-    version     = "1.6.9",
+    version     = "1.7.0",
     url         = ""
 };
 
@@ -200,6 +201,7 @@ public void OnCoinflipAliasCvarChanged(ConVar convar, const char[] oldValue, con
 
 public void OnPluginStart()
 {
+    LoadTranslations("common.phrases");
     LoadTranslations("umbrella_store_coinflip.phrases");
     USM_Owed_Init("Coinflip");
 
@@ -592,7 +594,11 @@ void HandleChallengeResponse(int client, bool accept)
     if (!ValidateBetSilent(challenger, amount))
     {
         CF_Print(client, "%t", "CF Opponent Cannot Pay");
-        CF_Print(challenger, "%t", "CF Duel Cancelled Vs", client);
+        {
+            char safeName[MAX_NAME_LENGTH];
+            USM_GetSafeChatName(client, safeName, sizeof(safeName));
+            CF_Print(challenger, "%t", "CF Duel Cancelled Vs", safeName);
+        }
         ClearIncomingChallenge(client, false);
         return;
     }
@@ -600,12 +606,22 @@ void HandleChallengeResponse(int client, bool accept)
     if (!US_ApplyCreditDeltas(challenger, -amount, "coinflip_pvp_stake", client, -amount, "coinflip_pvp_stake", false))
     {
         CF_Print(client, "%t", "CF Opponent Debit Failed");
-        CF_Print(challenger, "%t", "CF Duel Cancelled Vs", client);
+        {
+            char safeName[MAX_NAME_LENGTH];
+            USM_GetSafeChatName(client, safeName, sizeof(safeName));
+            CF_Print(challenger, "%t", "CF Duel Cancelled Vs", safeName);
+        }
         ClearIncomingChallenge(client, false);
         return;
     }
 
-    CF_PrintAll("%t", "CF PvP Start Broadcast", challenger, client, amount);
+    {
+        char safeName[MAX_NAME_LENGTH];
+        USM_GetSafeChatName(challenger, safeName, sizeof(safeName));
+        char safeName2[MAX_NAME_LENGTH];
+        USM_GetSafeChatName(client, safeName2, sizeof(safeName2));
+        CF_PrintAll("%t", "CF PvP Start Broadcast", safeName, safeName2, amount);
+    }
     ClearIncomingChallenge(client, false);
     StartPvpCoinflip(challenger, client, amount);
 }
@@ -987,7 +1003,11 @@ void StartPvPChallenge(int client, int target, int amount)
     }
     if (!ValidateBetSilent(target, amount))
     {
-        CF_Print(client, "%t", "CF Target Not Enough Credits", target);
+        {
+            char safeName[MAX_NAME_LENGTH];
+            USM_GetSafeChatName(target, safeName, sizeof(safeName));
+            CF_Print(client, "%t", "CF Target Not Enough Credits", safeName);
+        }
         return;
     }
     if (g_bRolling[client] || g_bRolling[target])
@@ -1018,8 +1038,16 @@ void StartPvPChallenge(int client, int target, int amount)
     g_iChallengeAmount[target] = amount;
     g_hChallengeTimer[target] = CreateTimer(gCvarPvpTimeout.FloatValue, Timer_ChallengeExpire, GetClientUserId(target), TIMER_FLAG_NO_MAPCHANGE);
 
-    CF_Print(client, "%t", "CF Challenge Sent", target, amount);
-    CF_Print(target, "%t", "CF Challenge Received", client, amount);
+    {
+        char safeName[MAX_NAME_LENGTH];
+        USM_GetSafeChatName(target, safeName, sizeof(safeName));
+        CF_Print(client, "%t", "CF Challenge Sent", safeName, amount);
+    }
+    {
+        char safeName[MAX_NAME_LENGTH];
+        USM_GetSafeChatName(client, safeName, sizeof(safeName));
+        CF_Print(target, "%t", "CF Challenge Received", safeName, amount);
+    }
     ShowChallengeMenu(target);
 
     g_iFlow[client] = Flow_PvP;
@@ -1039,7 +1067,9 @@ public Action Timer_ChallengeExpire(Handle timer, any userid)
         }
         if (IsValidClient(challenger))
         {
-            CF_Print(challenger, "%t", "CF Challenge No Response", target);
+            char safeName[MAX_NAME_LENGTH];
+            USM_GetSafeChatName(target, safeName, sizeof(safeName));
+            CF_Print(challenger, "%t", "CF Challenge No Response", safeName);
         }
         g_hChallengeTimer[target] = null;
         g_iChallengeFrom[target] = 0;
@@ -1067,7 +1097,9 @@ void ClearIncomingChallenge(int target, bool notify)
         }
         if (IsValidClient(challenger))
         {
-            CF_Print(challenger, "%t", "CF Challenge ToTarget Cancelled", target);
+            char safeName[MAX_NAME_LENGTH];
+            USM_GetSafeChatName(target, safeName, sizeof(safeName));
+            CF_Print(challenger, "%t", "CF Challenge ToTarget Cancelled", safeName);
         }
     }
 }
@@ -1247,7 +1279,9 @@ void FinishHouseCoinflip(int client)
 
         if (gCvarAnnounceBig.BoolValue && bet >= gCvarAnnounceThreshold.IntValue)
         {
-            CF_PrintAll("%t", "CF Big Win Broadcast", client, reward - bet);
+            char safeName[MAX_NAME_LENGTH];
+            USM_GetSafeChatName(client, safeName, sizeof(safeName));
+            CF_PrintAll("%t", "CF Big Win Broadcast", safeName, reward - bet);
         }
     }
     else
@@ -1299,7 +1333,13 @@ void FinishPvpCoinflip(int clientA, int clientB, int winner, int loser, int amou
     TrackCoinflipResult(loser, -amount, false);
     EmitConfiguredSound(winner, gCvarWinSound);
     EmitConfiguredSound(loser, gCvarLoseSound);
-    CF_PrintAll("%t", "CF PvP Winner Broadcast", winner, loser, pot);
+    {
+        char safeName[MAX_NAME_LENGTH];
+        USM_GetSafeChatName(winner, safeName, sizeof(safeName));
+        char safeName2[MAX_NAME_LENGTH];
+        USM_GetSafeChatName(loser, safeName2, sizeof(safeName2));
+        CF_PrintAll("%t", "CF PvP Winner Broadcast", safeName, safeName2, pot);
+    }
     g_fNextUse[winner] = GetGameTime() + gCvarCooldown.FloatValue;
     g_fNextUse[loser] = GetGameTime() + gCvarCooldown.FloatValue;
     ResetAnimState(winner);

@@ -389,11 +389,14 @@ bool DoesInventoryItemMatchFilter(const char[] filter, const StoreItem item)
     {
         return true;
     }
-    if (StrEqual(filter, "hat_hats") && StrEqual(item.type, "hat") && StrEqual(item.category, "hats", false))
+    char category[32];
+    GetItemCategory(item, category, sizeof(category));
+
+    if (StrEqual(filter, "hat_hats") && StrEqual(item.type, "hat") && StrEqual(category, "hats", false))
     {
         return true;
     }
-    if (StrEqual(filter, "hat_glasses") && StrEqual(item.type, "hat") && StrEqual(item.category, "glasses", false))
+    if (StrEqual(filter, "hat_glasses") && StrEqual(item.type, "hat") && StrEqual(category, "glasses", false))
     {
         return true;
     }

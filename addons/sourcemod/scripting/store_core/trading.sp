@@ -60,7 +60,9 @@ bool CanTransferItemToTarget(int sender, int target, const char[] itemId, bool n
     {
         if (notify)
         {
-            PrintStorePhrase(sender, "%T", "Target Already Has Item", sender, target);
+            char safeName[MAX_NAME_LENGTH];
+            USM_GetSafeChatName(target, safeName, sizeof(safeName));
+            PrintStorePhrase(sender, "%T", "Target Already Has Item", sender, safeName);
         }
         return false;
     }
@@ -69,7 +71,9 @@ bool CanTransferItemToTarget(int sender, int target, const char[] itemId, bool n
     {
         if (notify)
         {
-            PrintStorePhrase(sender, "%T", "Target No Access Item", sender, target);
+            char safeName[MAX_NAME_LENGTH];
+            USM_GetSafeChatName(target, safeName, sizeof(safeName));
+            PrintStorePhrase(sender, "%T", "Target No Access Item", sender, safeName);
         }
         return false;
     }
@@ -437,7 +441,11 @@ public int MenuHandler_GiftConfirm(Menu menu, MenuAction action, int param1, int
             {
                 StoreItem item;
                 FindStoreItemById(parts[0], item);
-                PrintStorePhrase(param1, "%T", "Gift Sent", param1, item.name, target);
+                {
+                    char safeName[MAX_NAME_LENGTH];
+                    USM_GetSafeChatName(target, safeName, sizeof(safeName));
+                    PrintStorePhrase(param1, "%T", "Gift Sent", param1, item.name, safeName);
+                }
                 char safeGifterName[MAX_NAME_LENGTH];
                 GetSafeClientName(param1, safeGifterName, sizeof(safeGifterName));
                 PrintStorePhrase(target, "%T", "Gift Received", target, safeGifterName, item.name);
@@ -647,8 +655,16 @@ public int MenuHandler_TradeTargetItem(Menu menu, MenuAction action, int param1,
         FindStoreItemById(parts[1], myItem);
         FindStoreItemById(parts[2], theirItem);
 
-        PrintStorePhrase(param1, "%T", "Trade Request Sent", param1, target);
-        PrintStorePhrase(target, "%T", "Trade Request Received", target, param1, myItem.name, theirItem.name);
+        {
+            char safeName[MAX_NAME_LENGTH];
+            USM_GetSafeChatName(target, safeName, sizeof(safeName));
+            PrintStorePhrase(param1, "%T", "Trade Request Sent", param1, safeName);
+        }
+        {
+            char safeName[MAX_NAME_LENGTH];
+            USM_GetSafeChatName(param1, safeName, sizeof(safeName));
+            PrintStorePhrase(target, "%T", "Trade Request Received", target, safeName, myItem.name, theirItem.name);
+        }
         ShowTradeReceiveMenu(target);
         ShowItemDetailsMenu(param1, parts[1]);
     }
@@ -731,7 +747,11 @@ public int MenuHandler_TradeReceive(Menu menu, MenuAction action, int param1, in
             char safeRejectorName[MAX_NAME_LENGTH];
             GetSafeClientName(param1, safeRejectorName, sizeof(safeRejectorName));
             PrintStorePhrase(sender, "%T", "Trade Rejected Sender", sender, safeRejectorName);
-            PrintStorePhrase(param1, "%T", "Trade Rejected Target", param1, sender);
+            {
+                char safeName[MAX_NAME_LENGTH];
+                USM_GetSafeChatName(sender, safeName, sizeof(safeName));
+                PrintStorePhrase(param1, "%T", "Trade Rejected Target", param1, safeName);
+            }
         }
 
         g_iTradeSender[param1] = 0;
@@ -810,7 +830,11 @@ public Action Cmd_Gift(int client, int args)
         UpdatePlayerStat(target, "gifts_received", 1);
         LogAuditEvent(client, target, "gift_credits", "", amount, "");
 
-        PrintStorePhrase(client, "%T", "Gift Credits Sent", client, amount, target);
+        {
+            char safeName[MAX_NAME_LENGTH];
+            USM_GetSafeChatName(target, safeName, sizeof(safeName));
+            PrintStorePhrase(client, "%T", "Gift Credits Sent", client, amount, safeName);
+        }
         char safeSenderName[MAX_NAME_LENGTH];
         GetSafeClientName(client, safeSenderName, sizeof(safeSenderName));
         PrintStorePhrase(target, "%T", "Gift Credits Received", target, safeSenderName, amount);

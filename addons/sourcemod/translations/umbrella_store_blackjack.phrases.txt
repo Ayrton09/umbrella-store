@@ -13,35 +13,35 @@
 
     "Announce Big Win"
     {
-        "es" "%N gano %s en una mano grande."
-        "en" "%N won %s on a big hand."
-        "ru" "%N выиграл %s с крупной раздачей."
-        "chi" "%N 以一手大牌赢得了 %s。"
-        "pt" "%N ganhou %s em uma grande mão."
-        "fr" "%N a gagné %s avec une grosse main."
-        "de" "%N gewann %s mit einer großen Hand."
+        "es" "%s gano %s en una mano grande."
+        "en" "%s won %s on a big hand."
+        "ru" "%s выиграл %s с крупной раздачей."
+        "chi" "%s 以一手大牌赢得了 %s。"
+        "pt" "%s ganhou %s em uma grande mão."
+        "fr" "%s a gagné %s avec une grosse main."
+        "de" "%s gewann %s mit einer großen Hand."
     }
 
     "Announce Natural Blackjack"
     {
-        "es" "%N saco un blackjack natural."
-        "en" "%N got a natural blackjack."
-        "ru" "%N получил натуральный блэкджек."
-        "chi" "%N 获得了天然的二十一点。"
-        "pt" "%N conseguiu um blackjack natural."
-        "fr" "%N a obtenu un blackjack naturel."
-        "de" "%N hat einen natürlichen Blackjack erhalten."
+        "es" "%s saco un blackjack natural."
+        "en" "%s got a natural blackjack."
+        "ru" "%s получил натуральный блэкджек."
+        "chi" "%s 获得了天然的二十一点。"
+        "pt" "%s conseguiu um blackjack natural."
+        "fr" "%s a obtenu un blackjack naturel."
+        "de" "%s hat einen natürlichen Blackjack erhalten."
     }
 
     "Announce Win Streak"
     {
-        "es" "%N llego a una racha de %d victorias."
-        "en" "%N reached a %d-win streak."
-        "ru" "%N достиг серии побед %d."
-        "chi" "%N 达到 %d 连胜。"
-        "pt" "%N alcançou uma seqüência de %d vitórias."
-        "fr" "%N a atteint une séquence de %d-victoires."
-        "de" "%N erreichte eine Siegesserie von %d."
+        "es" "%s llego a una racha de %d victorias."
+        "en" "%s reached a %d-win streak."
+        "ru" "%s достиг серии побед %d."
+        "chi" "%s 达到 %d 连胜。"
+        "pt" "%s alcançou uma seqüência de %d vitórias."
+        "fr" "%s a atteint une séquence de %d-victoires."
+        "de" "%s erreichte eine Siegesserie von %d."
     }
 
     "Blackjack Title"
@@ -519,24 +519,24 @@
 
     "PvP Accept Busy Challenger"
     {
-        "es" "%N no puede aceptar ahora."
-        "en" "%N cannot accept right now."
-        "ru" "%N сейчас не может принять."
-        "chi" "%N 现在无法接受。"
-        "pt" "%N não pode aceitar agora."
-        "fr" "%N ne peut pas accepter pour le moment."
-        "de" "%N kann derzeit nicht annehmen."
+        "es" "%s no puede aceptar ahora."
+        "en" "%s cannot accept right now."
+        "ru" "%s сейчас не может принять."
+        "chi" "%s 现在无法接受。"
+        "pt" "%s não pode aceitar agora."
+        "fr" "%s ne peut pas accepter pour le moment."
+        "de" "%s kann derzeit nicht annehmen."
     }
 
     "PvP Accept Failed Challenger"
     {
-        "es" "%N no tiene creditos suficientes para aceptar."
-        "en" "%N does not have enough credits to accept."
-        "ru" "У %N недостаточно кредитов для принятия."
-        "chi" "%N 没有足够的学分来接受。"
-        "pt" "%N não tem créditos suficientes para aceitar."
-        "fr" "%N n'a pas suffisamment de crédits pour accepter."
-        "de" "%N verfügt nicht über genügend Credits zum Akzeptieren."
+        "es" "%s no tiene creditos suficientes para aceptar."
+        "en" "%s does not have enough credits to accept."
+        "ru" "У %s недостаточно кредитов для принятия."
+        "chi" "%s 没有足够的学分来接受。"
+        "pt" "%s não tem créditos suficientes para aceitar."
+        "fr" "%s n'a pas suffisamment de crédits pour accepter."
+        "de" "%s verfügt nicht über genügend Credits zum Akzeptieren."
     }
 
     "PvP Accept Failed Credits"
@@ -717,13 +717,13 @@
 
     "PvP Invite Cancelled Left"
     {
-        "es" "Reto cancelado: %N se desconecto."
-        "en" "Challenge cancelled: %N disconnected."
-        "ru" "Вызов отменен: %N отключен."
-        "chi" "挑战已取消：%N 已断开连接。"
-        "pt" "Desafio cancelado: %N desconectado."
-        "fr" "Défi annulé : %N déconnecté."
-        "de" "Challenge abgebrochen: %N getrennt."
+        "es" "Reto cancelado: %s se desconecto."
+        "en" "Challenge cancelled: %s disconnected."
+        "ru" "Вызов отменен: %s отключен."
+        "chi" "挑战已取消：%s 已断开连接。"
+        "pt" "Desafio cancelado: %s desconectado."
+        "fr" "Défi annulé : %s déconnecté."
+        "de" "Challenge abgebrochen: %s getrennt."
     }
 
     "PvP Invite Commands"
@@ -739,24 +739,24 @@
 
     "PvP Invite Declined"
     {
-        "es" "%N rechazo tu reto."
-        "en" "%N declined your challenge."
-        "ru" "%N отклонил ваш вызов."
-        "chi" "%N 拒绝了您的挑战。"
-        "pt" "%N recusou seu desafio."
-        "fr" "%N a décliné votre défi."
-        "de" "%N hat Ihre Herausforderung abgelehnt."
+        "es" "%s rechazo tu reto."
+        "en" "%s declined your challenge."
+        "ru" "%s отклонил ваш вызов."
+        "chi" "%s 拒绝了您的挑战。"
+        "pt" "%s recusou seu desafio."
+        "fr" "%s a décliné votre défi."
+        "de" "%s hat Ihre Herausforderung abgelehnt."
     }
 
     "PvP Invite Expired Challenger"
     {
-        "es" "%N no respondio a tiempo."
-        "en" "%N did not respond in time."
-        "ru" "%N не ответил вовремя."
-        "chi" "%N 未及时回复。"
-        "pt" "%N não respondeu a tempo."
-        "fr" "%N n'a pas répondu à temps."
-        "de" "%N hat nicht rechtzeitig geantwortet."
+        "es" "%s no respondio a tiempo."
+        "en" "%s did not respond in time."
+        "ru" "%s не ответил вовремя."
+        "chi" "%s 未及时回复。"
+        "pt" "%s não respondeu a tempo."
+        "fr" "%s n'a pas répondu à temps."
+        "de" "%s hat nicht rechtzeitig geantwortet."
     }
 
     "PvP Invite Expired Target"
@@ -772,24 +772,24 @@
 
     "PvP Invite Received"
     {
-        "es" "%N te reto a PvP por %s creditos."
-        "en" "%N challenged you to PvP for %s credits."
-        "ru" "%N вызвал вас на PvP за %s кредитов."
-        "chi" "%N 向您发起 PvP 挑战，以获得 %s 积分。"
-        "pt" "%N desafiou você para PvP por %s créditos."
-        "fr" "%N vous a mis au défi en PvP pour %s crédits."
-        "de" "%N hat dich zum PvP für %s Credits herausgefordert."
+        "es" "%s te reto a PvP por %s creditos."
+        "en" "%s challenged you to PvP for %s credits."
+        "ru" "%s вызвал вас на PvP за %s кредитов."
+        "chi" "%s 向您发起 PvP 挑战，以获得 %s 积分。"
+        "pt" "%s desafiou você para PvP por %s créditos."
+        "fr" "%s vous a mis au défi en PvP pour %s crédits."
+        "de" "%s hat dich zum PvP für %s Credits herausgefordert."
     }
 
     "PvP Invite Sent"
     {
-        "es" "Reto enviado a %N por %s creditos."
-        "en" "Challenge sent to %N for %s credits."
-        "ru" "Задание отправлено на %N за %s кредитов."
-        "chi" "挑战已发送至 %N，以获得 %s 积分。"
-        "pt" "Desafio enviado para %N para %s créditos."
-        "fr" "Défi envoyé à %N pour %s crédits."
-        "de" "Challenge sent to %N for %s credits."
+        "es" "Reto enviado a %s por %s creditos."
+        "en" "Challenge sent to %s for %s credits."
+        "ru" "Задание отправлено на %s за %s кредитов."
+        "chi" "挑战已发送至 %s，以获得 %s 积分。"
+        "pt" "Desafio enviado para %s para %s créditos."
+        "fr" "Défi envoyé à %s pour %s crédits."
+        "de" "Challenge sent to %s for %s credits."
     }
 
     "PvP Menu Title Turn"
@@ -849,68 +849,68 @@
 
     "PvP Opponent Left"
     {
-        "es" "%N se desconecto. Partida finalizada."
-        "en" "%N disconnected. Match ended."
-        "ru" "%N отключен. Матч окончен."
-        "chi" "%N 已断开连接。比赛结束。"
-        "pt" "%N desconectado. A partida terminou."
-        "fr" "%N déconnecté. Match terminé."
-        "de" "%N getrennt. Spiel beendet."
+        "es" "%s se desconecto. Partida finalizada."
+        "en" "%s disconnected. Match ended."
+        "ru" "%s отключен. Матч окончен."
+        "chi" "%s 已断开连接。比赛结束。"
+        "pt" "%s desconectado. A partida terminou."
+        "fr" "%s déconnecté. Match terminé."
+        "de" "%s getrennt. Spiel beendet."
     }
 
     "PvP Result Lose"
     {
-        "es" "Perdiste contra %N. Pozo: %s | Tu mano: %s | Rival: %s"
-        "en" "You lost to %N. Pot: %s | Your hand: %s | Opponent: %s"
-        "ru" "Вы проиграли %N. Горшок: %s | Ваша рука: %s | Соперник: %s"
-        "chi" "您输给了 %N。锅：%s |你的手：%s |对手：%s"
-        "pt" "Você perdeu para %N. Pote: %s | Sua mão: %s | Oponente: %s"
-        "fr" "Vous avez perdu contre %N. Pot : %s | Votre main : %s | Adversaire : %s"
-        "de" "Du hast gegen %N verloren. Topf: %s | Deine Hand: %s | Gegner: %s"
+        "es" "Perdiste contra %s. Pozo: %s | Tu mano: %s | Rival: %s"
+        "en" "You lost to %s. Pot: %s | Your hand: %s | Opponent: %s"
+        "ru" "Вы проиграли %s. Горшок: %s | Ваша рука: %s | Соперник: %s"
+        "chi" "您输给了 %s。锅：%s |你的手：%s |对手：%s"
+        "pt" "Você perdeu para %s. Pote: %s | Sua mão: %s | Oponente: %s"
+        "fr" "Vous avez perdu contre %s. Pot : %s | Votre main : %s | Adversaire : %s"
+        "de" "Du hast gegen %s verloren. Topf: %s | Deine Hand: %s | Gegner: %s"
     }
 
     "PvP Result Push"
     {
-        "es" "Empate contra %N. Tu mano: %s | Rival: %s"
-        "en" "Push vs %N. Your hand: %s | Opponent: %s"
-        "ru" "Push против %N. Ваша рука: %s | Соперник: %s"
-        "chi" "推送与 %N。你的手牌：%s |对手：%s"
-        "pt" "Empurrar versus %N. Sua mão: %s | Oponente: %s"
-        "fr" "Poussez contre %N. Votre main : %s | Adversaire : %s"
-        "de" "Push gegen %N. Deine Hand: %s | Gegner: %s"
+        "es" "Empate contra %s. Tu mano: %s | Rival: %s"
+        "en" "Push vs %s. Your hand: %s | Opponent: %s"
+        "ru" "Push против %s. Ваша рука: %s | Соперник: %s"
+        "chi" "推送与 %s。你的手牌：%s |对手：%s"
+        "pt" "Empurrar versus %s. Sua mão: %s | Oponente: %s"
+        "fr" "Poussez contre %s. Votre main : %s | Adversaire : %s"
+        "de" "Push gegen %s. Deine Hand: %s | Gegner: %s"
     }
 
     "PvP Result Win"
     {
-        "es" "Le ganaste a %N. Pozo: %s | Tu mano: %s | Rival: %s"
-        "en" "You beat %N. Pot: %s | Your hand: %s | Opponent: %s"
-        "ru" "Вы победили %N. Горшок: %s | Ваша рука: %s | Соперник: %s"
-        "chi" "你击败了 %N。锅：%s |你的手：%s |对手：%s"
-        "pt" "Você venceu %N. Pote: %s | Sua mão: %s | Oponente: %s"
-        "fr" "Vous avez battu %N. Pot : %s | Votre main : %s | Adversaire : %s"
-        "de" "Du hast %N geschlagen. Topf: %s | Deine Hand: %s | Gegner: %s"
+        "es" "Le ganaste a %s. Pozo: %s | Tu mano: %s | Rival: %s"
+        "en" "You beat %s. Pot: %s | Your hand: %s | Opponent: %s"
+        "ru" "Вы победили %s. Горшок: %s | Ваша рука: %s | Соперник: %s"
+        "chi" "你击败了 %s。锅：%s |你的手：%s |对手：%s"
+        "pt" "Você venceu %s. Pote: %s | Sua mão: %s | Oponente: %s"
+        "fr" "Vous avez battu %s. Pot : %s | Votre main : %s | Adversaire : %s"
+        "de" "Du hast %s geschlagen. Topf: %s | Deine Hand: %s | Gegner: %s"
     }
 
     "PvP Round Started Challenger"
     {
-        "es" "PvP iniciado contra %N. Apuesta: %s."
-        "en" "PvP started vs %N. Bet: %s."
-        "ru" "Начался PvP против %N. Ставка: %s."
-        "chi" "PvP 对阵 %N 开始。投注：%s。"
-        "pt" "PvP iniciado vs %N. Aposta: %s."
-        "fr" "Le PvP a commencé contre %N. Pari : %s."
-        "de" "PvP gegen %N gestartet. Wette: %s."
+        "es" "PvP iniciado contra %s. Apuesta: %s."
+        "en" "PvP started vs %s. Bet: %s."
+        "ru" "Начался PvP против %s. Ставка: %s."
+        "chi" "PvP 对阵 %s 开始。投注：%s。"
+        "pt" "PvP iniciado vs %s. Aposta: %s."
+        "fr" "Le PvP a commencé contre %s. Pari : %s."
+        "de" "PvP gegen %s gestartet. Wette: %s."
     }
 
     "PvP Round Started Opponent"
     {
-        "es" "PvP iniciado contra %N. Apuesta: %s."
-        "en" "PvP started vs %N. Bet: %s."
-        "ru" "Начался PvP против %N. Ставка: %s."
-        "chi" "PvP 对阵 %N 开始。投注：%s。"
-        "pt" "PvP iniciado vs %N. Aposta: %s."
-        "fr" "Le PvP a commencé contre %N. Pari : %s."
-        "de" "PvP gegen %N gestartet. Wette: %s."
+        "es" "PvP iniciado contra %s. Apuesta: %s."
+        "en" "PvP started vs %s. Bet: %s."
+        "ru" "Начался PvP против %s. Ставка: %s."
+        "chi" "PvP 对阵 %s 开始。投注：%s。"
+        "pt" "PvP iniciado vs %s. Aposta: %s."
+        "fr" "Le PvP a commencé contre %s. Pari : %s."
+        "de" "PvP gegen %s gestartet. Wette: %s."
     }
 
     "PvP Self Challenge"
@@ -926,24 +926,24 @@
 
     "PvP Target Busy"
     {
-        "es" "%N ya esta jugando otra partida."
-        "en" "%N is already playing another game."
-        "ru" "%N уже играет в другую игру."
-        "chi" "%N 已经在玩另一个游戏。"
-        "pt" "%N já está jogando outro jogo."
-        "fr" "%N joue déjà à un autre jeu."
-        "de" "%N spielt bereits ein anderes Spiel."
+        "es" "%s ya esta jugando otra partida."
+        "en" "%s is already playing another game."
+        "ru" "%s уже играет в другую игру."
+        "chi" "%s 已经在玩另一个游戏。"
+        "pt" "%s já está jogando outro jogo."
+        "fr" "%s joue déjà à un autre jeu."
+        "de" "%s spielt bereits ein anderes Spiel."
     }
 
     "PvP Target Has Invite"
     {
-        "es" "%N ya tiene un reto pendiente."
-        "en" "%N already has a pending challenge."
-        "ru" "%N уже имеет ожидающий вызов."
-        "chi" "%N 已有待处理的挑战。"
-        "pt" "%N já tem um desafio pendente."
-        "fr" "%N a déjà un défi en attente."
-        "de" "%N hat bereits eine ausstehende Herausforderung."
+        "es" "%s ya tiene un reto pendiente."
+        "en" "%s already has a pending challenge."
+        "ru" "%s уже имеет ожидающий вызов."
+        "chi" "%s 已有待处理的挑战。"
+        "pt" "%s já tem um desafio pendente."
+        "fr" "%s a déjà un défi en attente."
+        "de" "%s hat bereits eine ausstehende Herausforderung."
     }
 
     "PvP Target Not Loaded"
@@ -992,13 +992,13 @@
 
     "PvP Turn Timeout Opponent"
     {
-        "es" "%N se quedo sin tiempo y se planto automaticamente."
-        "en" "%N ran out of time and stood automatically."
-        "ru" "%N истекло время, и он автоматически остановился."
-        "chi" "%N 时间耗尽并自动站立。"
-        "pt" "%N ficou sem tempo e parou automaticamente."
-        "fr" "%N a manqué de temps et s'est levé automatiquement."
-        "de" "%N hatte keine Zeit mehr und blieb automatisch stehen."
+        "es" "%s se quedo sin tiempo y se planto automaticamente."
+        "en" "%s ran out of time and stood automatically."
+        "ru" "%s истекло время, и он автоматически остановился."
+        "chi" "%s 时间耗尽并自动站立。"
+        "pt" "%s ficou sem tempo e parou automaticamente."
+        "fr" "%s a manqué de temps et s'est levé automatiquement."
+        "de" "%s hatte keine Zeit mehr und blieb automatisch stehen."
     }
 
     "PvP Turn Timeout Self"
@@ -1740,35 +1740,35 @@
 
     "Table Join Notice"
     {
-        "es" "%N se unio a la mesa con apuesta %s."
-        "en" "%N joined the table with a %s bet."
-        "ru" "%N присоединился к столу со ставкой %s."
-        "chi" "%N 通过 %s 下注加入牌桌。"
-        "pt" "%N entrou na mesa com uma aposta %s."
-        "fr" "%N a rejoint la table avec une mise %s."
-        "de" "%N kam mit einer %s-Wette zum Tisch."
+        "es" "%s se unio a la mesa con apuesta %s."
+        "en" "%s joined the table with a %s bet."
+        "ru" "%s присоединился к столу со ставкой %s."
+        "chi" "%s 通过 %s 下注加入牌桌。"
+        "pt" "%s entrou na mesa com uma aposta %s."
+        "fr" "%s a rejoint la table avec une mise %s."
+        "de" "%s kam mit einer %s-Wette zum Tisch."
     }
 
     "Table Left"
     {
-        "es" "%N salio de la mesa."
-        "en" "%N left the table."
-        "ru" "%N вышел из-за стола."
-        "chi" "%N 离开了桌子。"
-        "pt" "%N saiu da mesa."
-        "fr" "%N a quitté la table."
-        "de" "%N hat den Tisch verlassen."
+        "es" "%s salio de la mesa."
+        "en" "%s left the table."
+        "ru" "%s вышел из-за стола."
+        "chi" "%s 离开了桌子。"
+        "pt" "%s saiu da mesa."
+        "fr" "%s a quitté la table."
+        "de" "%s hat den Tisch verlassen."
     }
 
     "Table Removed No Credits"
     {
-        "es" "%N fue removido de la mesa porque ya no podia pagar la apuesta."
-        "en" "%N was removed from the table because they could no longer pay the bet."
-        "ru" "%N был удален из-за стола, потому что больше не мог оплатить ставку."
-        "chi" "%N 已从牌桌移除，因为其已无法支付该赌注。"
-        "pt" "%N foi removido da mesa porque não podia mais pagar a aposta."
-        "fr" "%N a été retiré de la table car il ne pouvait plus payer la mise."
-        "de" "%N wurde vom Tisch entfernt, weil der Einsatz nicht mehr bezahlt werden konnte."
+        "es" "%s fue removido de la mesa porque ya no podia pagar la apuesta."
+        "en" "%s was removed from the table because they could no longer pay the bet."
+        "ru" "%s был удален из-за стола, потому что больше не мог оплатить ставку."
+        "chi" "%s 已从牌桌移除，因为其已无法支付该赌注。"
+        "pt" "%s foi removido da mesa porque não podia mais pagar a aposta."
+        "fr" "%s a été retiré de la table car il ne pouvait plus payer la mise."
+        "de" "%s wurde vom Tisch entfernt, weil der Einsatz nicht mehr bezahlt werden konnte."
     }
 
     "Table Round End"
@@ -1795,13 +1795,13 @@
 
     "Table Turn Notice"
     {
-        "es" "Turno de %N en la mesa."
-        "en" "It is %N's turn at the table."
-        "ru" "Настала очередь %N за столом."
-        "chi" "现在轮到 %N 上桌了。"
-        "pt" "É a vez de %N na mesa."
-        "fr" "C'est au tour de %N à table."
-        "de" "Am Tisch ist %N an der Reihe."
+        "es" "Turno de %s en la mesa."
+        "en" "It is %s's turn at the table."
+        "ru" "Настала очередь %s за столом."
+        "chi" "现在轮到 %s 上桌了。"
+        "pt" "É a vez de %s na mesa."
+        "fr" "C'est au tour de %s à table."
+        "de" "Am Tisch ist %s an der Reihe."
     }
 
     "Value Dash"

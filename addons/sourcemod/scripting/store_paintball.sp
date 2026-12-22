@@ -22,7 +22,7 @@ public Plugin myinfo =
     name = "[Umbrella Store] Paintball",
     author = "Ayrton09",
     description = "Bullet impact decal item module for Umbrella Store",
-    version = "1.6.9",
+    version = "1.7.0",
     url = ""
 };
 

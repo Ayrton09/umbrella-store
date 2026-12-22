@@ -4,8 +4,6 @@
     {
         "name"        "Crow"
         "type"        "pet"
-        "category"    "pets"
-        "description" "Crow pet."
         "model"       "models/crow.mdl"
         "position"    "50 0 0"
         "angles"      "0 0 0"
@@ -13,6 +11,5 @@
         "run"         "Run"
         "scale"       "1.0"
         "price"       "5000"
-        "team"        "0"
     }
 }

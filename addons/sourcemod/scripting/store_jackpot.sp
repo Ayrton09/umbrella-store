@@ -5,6 +5,7 @@
 #include <sdktools>
 #include <umbrella_store>
 #include <umbrella_store_module_utils>
+#include <umbrella_store_chat>
 #include <umbrella_store_owed>
 #include <multicolors>
 
@@ -39,7 +40,7 @@ public Plugin myinfo =
     name = "[Umbrella Store] Casino - Jackpot",
     author = "Ayrton09",
     description = "Bote multijugador para Umbrella Store",
-    version = "1.6.9",
+    version = "1.7.0",
     url = ""
 };
 
@@ -328,7 +329,7 @@ void JoinJackpot(int client, int amount)
     }
 
     char name[MAX_NAME_LENGTH];
-    GetClientName(client, name, sizeof(name));
+    USM_GetSafeChatName(client, name, sizeof(name));
     CPrintToChatAll("%s %t", JP_TAG, "JP Joined Broadcast", name, amount, g_iPot);
 }
 
@@ -395,7 +396,7 @@ void ResolveJackpot()
     }
 
     char winnerName[MAX_NAME_LENGTH];
-    GetClientName(winner, winnerName, sizeof(winnerName));
+    USM_GetSafeChatName(winner, winnerName, sizeof(winnerName));
 
     if (payout > 0 && !US_AddCredits(winner, payout, false))
     {

@@ -469,13 +469,13 @@
 
     "Roulette Big Win Announce"
     {
-        "es" "%N gano +%s en ruleta con %s. Salio %d (%s)."
-        "en" "%N won +%s in roulette with %s. Result %d (%s)."
-        "ru" "%N выиграл +%s в рулетке с %s. Результат %d (%s)."
-        "chi" "%N 在轮盘赌中与 %s 一起赢得了 +%s。结果 %d (%s)。"
-        "pt" "%N ganhou +%s na roleta com %s. Resultado %d (%s)."
-        "fr" "%N a gagné +%s à la roulette avec %s. Résultat %d (%s)."
-        "de" "%N hat +%s beim Roulette mit %s gewonnen. Ergebnis %d (%s)."
+        "es" "%s gano +%s en ruleta con %s. Salio %d (%s)."
+        "en" "%s won +%s in roulette with %s. Result %d (%s)."
+        "ru" "%s выиграл +%s в рулетке с %s. Результат %d (%s)."
+        "chi" "%s 在轮盘赌中与 %s 一起赢得了 +%s。结果 %d (%s)。"
+        "pt" "%s ganhou +%s na roleta com %s. Resultado %d (%s)."
+        "fr" "%s a gagné +%s à la roulette avec %s. Résultat %d (%s)."
+        "de" "%s hat +%s beim Roulette mit %s gewonnen. Ergebnis %d (%s)."
     }
 
     "Roulette Already Spinning"
