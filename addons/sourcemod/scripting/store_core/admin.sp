@@ -6,14 +6,18 @@ public void OnStoreAdminFlagChanged(ConVar convar, const char[] oldValue, const 
     RefreshStoreAdminTopMenu();
 }
 
+void ReloadStoreConfigs(int client, char[] msg, int maxlen)
+{
+    bool itemsLoaded = LoadItemsConfig();
+    bool questsLoaded = LoadQuestConfig();
+    Format(msg, maxlen, "%T", (itemsLoaded && questsLoaded) ? "Store Reloaded" : "Store Reload Failed", client, g_aItems.Length);
+    ReplaceColorTags(msg, maxlen);
+}
+
 public Action Cmd_ReloadStore(int client, int args)
 {
-    LoadItemsConfig();
-    LoadQuestConfig();
-
-    char msg[192];
-    Format(msg, sizeof(msg), "%T", "Store Reloaded", client, g_aItems.Length);
-    ReplaceColorTags(msg, sizeof(msg));
+    char msg[256];
+    ReloadStoreConfigs(client, msg, sizeof(msg));
     ReplyStoreText(client, msg);
 
     return Plugin_Handled;
@@ -347,12 +351,8 @@ public int MenuHandler_StoreAdminMain(Menu menu, MenuAction action, int param1, 
 
 void ReloadStoreAdminConfigs(int client)
 {
-    LoadItemsConfig();
-    LoadQuestConfig();
-
-    char msg[192];
-    Format(msg, sizeof(msg), "%T", "Store Reloaded", client, g_aItems.Length);
-    ReplaceColorTags(msg, sizeof(msg));
+    char msg[256];
+    ReloadStoreConfigs(client, msg, sizeof(msg));
     CPrintToChat(client, "%s", msg);
 }
 

@@ -13,7 +13,7 @@ public Plugin myinfo =
     name = "[Umbrella Store] Crash",
     author = "Ayrton09",
     description = "Crash module for Umbrella Store",
-    version = "1.7.0",
+    version = "1.8.0",
     url = ""
 };
 

@@ -101,7 +101,7 @@ public void USM_Owed_ReleaseLeakedLock(any data)
         LogError("[Umbrella Store] %s had a debt query aborted by SourceMod for taking too long.", g_szUsmOwedModule);
         // Unlocked first: the rollback runs on the database thread.
         USM_Owed_Unlock();
-        g_hUsmOwedDB.Query(USM_Owed_OnRollback, "ROLLBACK");
+        g_hUsmOwedDB.Query(USM_Owed_OnRollback, "ROLLBACK", _, DBPrio_High);
     }
 }
 
@@ -285,6 +285,7 @@ stock void USM_Owed_FlushMemory(int maxCount)
     UsmOwedEntry entry;
     char query[640], error[256];
     bool ok = true;
+    bool rolledBack = true;
 
     USM_Owed_Lock();
     if (!SQL_FastQuery(g_hUsmOwedDB, "BEGIN"))
@@ -322,9 +323,16 @@ stock void USM_Owed_FlushMemory(int maxCount)
     if (!ok)
     {
         SQL_GetError(g_hUsmOwedDB, error, sizeof(error));
-        SQL_FastQuery(g_hUsmOwedDB, "ROLLBACK");
+        rolledBack = SQL_FastQuery(g_hUsmOwedDB, "ROLLBACK");
     }
     USM_Owed_Unlock();
+
+    if (!rolledBack)
+    {
+        // The connection belongs to the whole store: never leave a transaction
+        // open on it. Harmless when there was none.
+        g_hUsmOwedDB.Query(USM_Owed_OnRollback, "ROLLBACK", _, DBPrio_High);
+    }
 
     if (!ok)
     {

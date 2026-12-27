@@ -88,12 +88,8 @@ bool TransferOwnedItem(int sender, int target, const char[] itemId, bool notify 
         return false;
     }
 
-    if (HasActiveMarketplaceListing(sender, itemId))
+    if (IsItemHeldByMarketplace(sender, itemId, notify))
     {
-        if (notify)
-        {
-            PrintStorePhrase(sender, "%T", "Market Item Listed Already", sender);
-        }
         return false;
     }
 
@@ -127,7 +123,7 @@ bool TransferOwnedItem(int sender, int target, const char[] itemId, bool notify 
         return false;
     }
 
-    if (!ExecuteLockedStoreQuery("TransferOwnedItem", query, 1))
+    if (!DeleteExpiredItemRow("TransferOwnedItem", safeTarget, safeItemId) || !ExecuteLockedStoreQuery("TransferOwnedItem", query, 1))
     {
         RollbackLockedStoreTransaction("TransferOwnedItem");
         if (notify)
@@ -188,10 +184,23 @@ bool ExecuteTrade(int sender, int target, const char[] senderItemId, const char[
         return false;
     }
 
-    if (HasActiveMarketplaceListing(sender, senderItemId) || HasActiveMarketplaceListing(target, targetItemId))
+    char listedPhrase[64];
+    listedPhrase = "Market Item Listed Already";
+    char steamidA[32], steamidB[32];
+    MarketListingState listingA = MarketListing_Unknown, listingB = MarketListing_Unknown;
+    if (GetClientSteamIdSafe(sender, steamidA, sizeof(steamidA)) && GetClientSteamIdSafe(target, steamidB, sizeof(steamidB)))
     {
-        PrintStorePhrase(sender, "%T", "Market Item Listed Already", sender);
-        PrintStorePhrase(target, "%T", "Market Item Listed Already", target);
+        listingA = GetMarketplaceListingState(steamidA, senderItemId);
+        listingB = GetMarketplaceListingState(steamidB, targetItemId);
+    }
+    if (listingA != MarketListing_None || listingB != MarketListing_None)
+    {
+        if (listingA != MarketListing_Active && listingB != MarketListing_Active)
+        {
+            listedPhrase = "Store Transaction Failed";
+        }
+        PrintStorePhrase(sender, "%T", listedPhrase, sender);
+        PrintStorePhrase(target, "%T", listedPhrase, target);
         return false;
     }
 
@@ -230,6 +239,12 @@ bool ExecuteTrade(int sender, int target, const char[] senderItemId, const char[
     char query[256];
     if (!BeginLockedStoreTransaction("ExecuteTrade"))
     {
+        return false;
+    }
+
+    if (!DeleteExpiredItemRow("ExecuteTrade", safeTarget, safeSenderItemId) || !DeleteExpiredItemRow("ExecuteTrade", safeSender, safeTargetItemId))
+    {
+        RollbackLockedStoreTransaction("ExecuteTrade");
         return false;
     }
 
@@ -303,9 +318,8 @@ void ShowGiftTargetMenu(int client, const char[] itemId)
         return;
     }
 
-    if (HasActiveMarketplaceListing(client, itemId))
+    if (IsItemHeldByMarketplace(client, itemId))
     {
-        PrintStorePhrase(client, "%T", "Market Item Listed Already", client);
         ShowItemDetailsMenu(client, itemId);
         return;
     }
@@ -472,9 +486,8 @@ void ShowTradeTargetMenu(int client, const char[] itemId)
         return;
     }
 
-    if (HasActiveMarketplaceListing(client, itemId))
+    if (IsItemHeldByMarketplace(client, itemId))
     {
-        PrintStorePhrase(client, "%T", "Market Item Listed Already", client);
         ShowItemDetailsMenu(client, itemId);
         return;
     }

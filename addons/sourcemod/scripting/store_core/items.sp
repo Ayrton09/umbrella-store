@@ -3,29 +3,23 @@
 
 void BuildItemMetadataKey(const char[] itemId, const char[] key, char[] buffer, int maxlen)
 {
-    Format(buffer, maxlen, "%s::%s", itemId, key);
+    Format(buffer, maxlen, "%s\x01%s", itemId, key);
 }
 
-void ClearItemMetadataForItem(const char[] itemId)
+// '|' separates the parts of some menu options: with it in an ID, a trade or a
+// gift could be done with another item. The control characters are never typed on
+// purpose, and one of them separates the ID from the key in the metadata.
+bool IsValidItemId(const char[] itemId)
 {
-    if (g_mItemMetadata == null)
+    for (int i = 0; itemId[i] != '\0'; i++)
     {
-        return;
-    }
-
-    StringMapSnapshot snapshot = g_mItemMetadata.Snapshot();
-    char key[192];
-
-    for (int i = snapshot.Length - 1; i >= 0; i--)
-    {
-        snapshot.GetKey(i, key, sizeof(key));
-        if (StrContains(key, itemId, false) == 0 && key[strlen(itemId)] == ':' && key[strlen(itemId) + 1] == ':')
+        int c = itemId[i] & 0xFF;
+        if (c < ' ' || c == '|')
         {
-            g_mItemMetadata.Remove(key);
+            return false;
         }
     }
-
-    delete snapshot;
+    return itemId[0] != '\0';
 }
 
 void SetItemMetadataValue(const char[] itemId, const char[] key, const char[] value)
@@ -75,65 +69,59 @@ void TrimMetadataToken(char[] buffer)
 
 void ParseItemMetadataPairs(const char[] itemId, const char[] raw)
 {
-    if (itemId[0] == '\0' || raw[0] == '\0')
-    {
-        return;
-    }
-
-    char buffer[256];
-    strcopy(buffer, sizeof(buffer), raw);
-    ReplaceString(buffer, sizeof(buffer), "\n", ";");
-    ReplaceString(buffer, sizeof(buffer), "\r", ";");
-
     int start = 0;
-    int len = strlen(buffer);
+    int len = strlen(raw);
     while (start < len)
     {
         int end = start;
-        while (end < len && buffer[end] != ';')
+        while (end < len && raw[end] != ';')
         {
             end++;
         }
 
         char token[256];
         int tokenLen = end - start;
-        if (tokenLen >= sizeof(token))
-        {
-            tokenLen = sizeof(token) - 1;
-        }
-
-        for (int i = 0; i < tokenLen; i++)
-        {
-            token[i] = buffer[start + i];
-        }
-        token[tokenLen] = '\0';
+        bool complete = tokenLen < sizeof(token);
+        strcopy(token, complete ? tokenLen + 1 : sizeof(token), raw[start]);
+        start = end + 1;
 
         TrimString(token);
-        if (token[0] != '\0')
+        int sep = FindCharInString(token, '=');
+        if (sep == -1)
         {
-            int sep = FindCharInString(token, '=');
-            if (sep == -1)
+            sep = FindCharInString(token, ':');
+        }
+        if (sep <= 0)
+        {
+            if (!complete)
             {
-                sep = FindCharInString(token, ':');
+                LogError("%s Item '%s' has a metadata entry that is too long: '%.40s...'. It was ignored.", STORE_LOG_PREFIX, itemId, token);
             }
-
-            if (sep > 0)
-            {
-                char key[64], value[192];
-                strcopy(key, sizeof(key), token);
-                key[sep] = '\0';
-                strcopy(value, sizeof(value), token[sep + 1]);
-                TrimMetadataToken(key);
-                TrimMetadataToken(value);
-
-                if (key[0] != '\0' && value[0] != '\0')
-                {
-                    SetItemMetadataValue(itemId, key, value);
-                }
-            }
+            continue;
         }
 
-        start = end + 1;
+        char key[64], value[256];
+        if (sep >= sizeof(key))
+        {
+            LogError("%s Item '%s' has a metadata key that is too long: '%.40s...'. It was ignored.", STORE_LOG_PREFIX, itemId, token);
+            continue;
+        }
+        strcopy(key, sep + 1, token);
+        strcopy(value, sizeof(value), token[sep + 1]);
+        TrimMetadataToken(key);
+        TrimMetadataToken(value);
+
+        if (!complete)
+        {
+            LogError("%s Item '%s' has a value that is too long in the metadata key '%s'. It was ignored.", STORE_LOG_PREFIX, itemId, key);
+            value[0] = '\0';
+        }
+
+        // An empty "plans" is kept, so that the item is not sold for good.
+        if (key[0] != '\0' && (value[0] != '\0' || StrEqual(key, "plans")))
+        {
+            SetItemMetadataValue(itemId, key, value);
+        }
     }
 }
 
@@ -261,16 +249,43 @@ void StoreCommonItemMetadata(KeyValues kv, StoreItem item)
     StoreConfigStringMetadata(kv, item.id, "density", "density");
     StoreConfigNestedDecalsMetadata(kv, item.id);
 
-    if (item.metadata[0] != '\0')
+    // Read again in full: item.metadata only keeps the first characters.
+    char metadata[2048];
+    kv.GetString("metadata", metadata, sizeof(metadata), "");
+    if (metadata[0] != '\0')
     {
-        SetItemMetadataValue(item.id, "raw", item.metadata);
-        ParseItemMetadataPairs(item.id, item.metadata);
+        SetItemMetadataValue(item.id, "raw", metadata);
+        ReplaceString(metadata, sizeof(metadata), "\n", ";");
+        ReplaceString(metadata, sizeof(metadata), "\r", ";");
+
+        bool complete = strlen(metadata) < sizeof(metadata) - 1;
+        if (!complete)
+        {
+            LogError("%s The metadata of item '%s' is too long (the limit is %d characters). Its last entry was ignored.", STORE_LOG_PREFIX, item.id, sizeof(metadata) - 2);
+            int last = FindCharInString(metadata, ';', true);
+            metadata[(last == -1) ? 0 : last] = '\0';
+        }
+
+        ParseItemMetadataPairs(item.id, metadata);
+
+        // The plans may be in the part that was not read.
+        char plans[2];
+        if (!complete && !GetItemMetadataValue(item.id, "plans", plans, sizeof(plans)))
+        {
+            SetItemMetadataValue(item.id, "plans", "");
+        }
     }
 
     // Rental plans have their own key, read after "metadata" so it always wins:
     // inside "metadata" the ';' between plans is read as the pair separator, so
     // only a single plan can be written there.
-    StoreConfigStringMetadata(kv, item.id, "plans", "plans");
+    // An empty value is kept: it is not the same as not having the key.
+    char plans[MAX_ITEM_PLANS_LENGTH];
+    kv.GetString("plans", plans, sizeof(plans), "\x01");
+    if (plans[0] != '\x01')
+    {
+        SetItemMetadataValue(item.id, "plans", plans);
+    }
 }
 
 // Rewrites a path stored in the item metadata with the case it has on disk.
@@ -595,26 +610,12 @@ bool HasTxtExtension(const char[] fileName)
     return StrEqual(fileName[len - 4], ".txt", false);
 }
 
-bool LoadItemsConfigFile(const char[] path, int &loadedSkins, int &loadedTags, int &loadedNameColors, int &loadedChatColors, int &loadedCustom)
+// Cannot fail: every file was imported before the old catalog was cleared.
+void LoadItemsFromConfig(KeyValues kv, const char[] path, int &loadedSkins, int &loadedTags, int &loadedNameColors, int &loadedChatColors, int &loadedCustom)
 {
-    if (!FileExists(path))
-    {
-        LogError("%s Item config was not found: %s", STORE_LOG_PREFIX, path);
-        return false;
-    }
-
-    KeyValues kv = new KeyValues("Items");
-    if (!kv.ImportFromFile(path))
-    {
-        LogError("%s Failed to load item config: %s", STORE_LOG_PREFIX, path);
-        delete kv;
-        return false;
-    }
-
     if (!kv.GotoFirstSubKey())
     {
-        delete kv;
-        return true;
+        return;
     }
 
     StoreItem item;
@@ -643,9 +644,9 @@ bool LoadItemsConfigFile(const char[] path, int &loadedSkins, int &loadedTags, i
         item.hidden = 0;
 
         kv.GetSectionName(item.id, sizeof(item.id));
-        if (item.id[0] == '\0')
+        if (!IsValidItemId(item.id))
         {
-            LogError("%s Item entry with empty section name was skipped in %s.", STORE_LOG_PREFIX, path);
+            LogError("%s The item '%s' was skipped in %s: an ID cannot be empty or have the character |.", STORE_LOG_PREFIX, item.id, path);
             continue;
         }
 
@@ -655,8 +656,6 @@ bool LoadItemsConfigFile(const char[] path, int &loadedSkins, int &loadedTags, i
             LogError("%s Duplicate item id in config: %s from %s", STORE_LOG_PREFIX, item.id, path);
             continue;
         }
-
-        ClearItemMetadataForItem(item.id);
 
         kv.GetString("name", item.name, sizeof(item.name), "Item");
         kv.GetString("type", item.type, sizeof(item.type), "skin");
@@ -722,22 +721,12 @@ bool LoadItemsConfigFile(const char[] path, int &loadedSkins, int &loadedTags, i
                 continue;
             }
 
-            PrecacheModel(item.szModel, true);
-            USM_AddModelDownloads(item.szModel);
-
-            if (item.szArms[0] != '\0')
+            if (item.szArms[0] != '\0' && !FileExists(item.szArms, true))
             {
-                if (FileExists(item.szArms, true))
-                {
-                    PrecacheModel(item.szArms, true);
-                    USM_AddModelDownloads(item.szArms);
-                }
-                else
-                {
-                    LogError("%s Invalid arms for '%s': '%s'", STORE_LOG_PREFIX, item.id, item.szArms);
-                    item.szArms[0] = '\0';
-                }
+                LogError("%s Invalid arms for '%s': '%s'", STORE_LOG_PREFIX, item.id, item.szArms);
+                item.szArms[0] = '\0';
             }
+            PrecacheSkin(item);
         }
 
         int pushedIndex = g_aItems.PushArray(item, sizeof(StoreItem));
@@ -748,6 +737,9 @@ bool LoadItemsConfigFile(const char[] path, int &loadedSkins, int &loadedTags, i
 
         StoreCommonItemMetadata(kv, item);
         ResolveItemMetadataPaths(item.id);
+
+        int planDays[MAX_ITEM_PLANS], planPrice[MAX_ITEM_PLANS];
+        GetItemPlans(item, planDays, planPrice, true);
 
         if (StrEqual(item.type, "skin"))
         {
@@ -771,12 +763,21 @@ bool LoadItemsConfigFile(const char[] path, int &loadedSkins, int &loadedTags, i
         }
     }
     while (kv.GotoNextKey());
-
-    delete kv;
-    return true;
 }
 
-void LoadItemsConfigDirectory(const char[] dirPath, int &loadedSkins, int &loadedTags, int &loadedNameColors, int &loadedChatColors, int &loadedCustom)
+void PrecacheSkin(StoreItem item)
+{
+    PrecacheModel(item.szModel, true);
+    USM_AddModelDownloads(item.szModel);
+    if (item.szArms[0] != '\0')
+    {
+        PrecacheModel(item.szArms, true);
+        USM_AddModelDownloads(item.szArms);
+    }
+}
+
+// The .txt files of the items folder, in alphabetical order.
+void AddItemsConfigDirectory(const char[] dirPath, ArrayList files)
 {
     DirectoryListing listing = OpenDirectory(dirPath);
     if (listing == null)
@@ -784,7 +785,7 @@ void LoadItemsConfigDirectory(const char[] dirPath, int &loadedSkins, int &loade
         return;
     }
 
-    ArrayList files = new ArrayList(ByteCountToCells(PLATFORM_MAX_PATH));
+    ArrayList found = new ArrayList(ByteCountToCells(PLATFORM_MAX_PATH));
     char entry[PLATFORM_MAX_PATH], filePath[PLATFORM_MAX_PATH];
     FileType fileType;
 
@@ -796,23 +797,285 @@ void LoadItemsConfigDirectory(const char[] dirPath, int &loadedSkins, int &loade
         }
 
         Format(filePath, sizeof(filePath), "%s/%s", dirPath, entry);
-        files.PushString(filePath);
+        found.PushString(filePath);
     }
 
     delete listing;
 
-    SortADTArray(files, Sort_Ascending, Sort_String);
-    for (int i = 0; i < files.Length; i++)
+    SortADTArray(found, Sort_Ascending, Sort_String);
+    for (int i = 0; i < found.Length; i++)
     {
-        files.GetString(i, filePath, sizeof(filePath));
-        LoadItemsConfigFile(filePath, loadedSkins, loadedTags, loadedNameColors, loadedChatColors, loadedCustom);
+        found.GetString(i, filePath, sizeof(filePath));
+        files.PushString(filePath);
     }
 
-    delete files;
+    delete found;
 }
 
-void LoadItemsConfig()
+bool IsConfigSpace(int c)
 {
+    return c == ' ' || (c >= '\t' && c <= '\r');
+}
+
+// KeyValues.ImportFromFile also succeeds with a missing brace or quote, and the
+// sections after it are lost without a word. This reads the file with the same
+// rules and logs the line of the first error. Values outside of an item or quest
+// are errors too, because they are never read; an empty main section is not.
+// "entries" is the number of sections inside the main one.
+bool CheckConfigSyntax(const char[] path, bool needsContent, int &entries)
+{
+    entries = 0;
+    File file = OpenFile(path, "rb");
+    if (file == null)
+    {
+        LogError("%s Could not open config: %s", STORE_LOG_PREFIX, path);
+        return false;
+    }
+
+    int data[1024];
+    int size, line = 1, tokenLine, depth, sections, previous;
+    int step = 1;   // bytes per character
+    int roots, looseLine, looseBefore;
+    bool hasKey, inQuotes, inWord, inComment, inCondition, first = true;
+    char problem[96];
+
+    while (problem[0] == '\0' && (size = file.Read(data, sizeof(data), 1)) > 0)
+    {
+        int i = 0;
+        if (first)
+        {
+            first = false;
+            if (size >= 2 && (data[0] & 0xFF) == 0xFE && (data[1] & 0xFF) == 0xFF)
+            {
+                // The game loads nothing from it, and does not say so.
+                strcopy(problem, sizeof(problem), "UTF-16 BE is not supported, save it as UTF-8");
+                break;
+            }
+            if (size >= 2 && (data[0] & 0xFF) == 0xFF && (data[1] & 0xFF) == 0xFE)
+            {
+                step = 2;   // UTF-16 LE
+                i = 2;
+            }
+            if (size >= 3 && (data[0] & 0xFF) == 0xEF && (data[1] & 0xFF) == 0xBB && (data[2] & 0xFF) == 0xBF)
+            {
+                i = 3;
+            }
+        }
+
+        for (; i < size && problem[0] == '\0'; i += step)
+        {
+            int c = data[i] & 0xFF;
+            if (step == 2 && i + 1 < size && (data[i + 1] & 0xFF) != 0)
+            {
+                c = 'x';   // not an ASCII character, so it is part of a text
+            }
+            int before = previous;
+            previous = c;
+            if (c == '\n')
+            {
+                line++;
+            }
+
+            if (inComment)
+            {
+                inComment = c != '\n';
+                continue;
+            }
+            if (inQuotes)
+            {
+                inQuotes = c != '"';
+                continue;
+            }
+            if (inCondition)
+            {
+                inCondition = c != ']' && c != '\n';
+                continue;
+            }
+            if (inWord)
+            {
+                if (c == '/' && before == '/' && tokenLine < 0)
+                {
+                    // The word was the start of a comment.
+                    inWord = false;
+                    inComment = true;
+                    hasKey = !hasKey;
+                    looseLine = looseBefore;
+                    continue;
+                }
+                tokenLine = line;
+                if (!IsConfigSpace(c) && c != '"' && c != '{' && c != '}')
+                {
+                    continue;
+                }
+                inWord = false;
+            }
+
+            if (IsConfigSpace(c))
+            {
+                continue;
+            }
+            if (c == '{')
+            {
+                if (!hasKey)
+                {
+                    strcopy(problem, sizeof(problem), "a { without a name before it");
+                }
+                hasKey = false;
+                if (depth == 1)
+                {
+                    entries++;
+                }
+                else if (depth == 0 && ++roots > 1)
+                {
+                    strcopy(problem, sizeof(problem), "a second main section, which the game does not read");
+                }
+                depth++;
+                sections++;
+            }
+            else if (c == '}')
+            {
+                if (hasKey)
+                {
+                    strcopy(problem, sizeof(problem), "a key without a value before }");
+                }
+                else if (--depth < 0)
+                {
+                    strcopy(problem, sizeof(problem), "one } too many");
+                }
+            }
+            else if (c == '[')
+            {
+                inCondition = true;
+            }
+            else
+            {
+                // A key, or the value of the key before it.
+                looseBefore = looseLine;
+                if (hasKey && depth == 1 && looseLine == 0)
+                {
+                    looseLine = line;
+                }
+                hasKey = !hasKey;
+                inQuotes = c == '"';
+                inWord = !inQuotes;
+                tokenLine = (c == '/') ? -1 : line;
+            }
+        }
+    }
+    delete file;
+
+    if (problem[0] == '\0')
+    {
+        if (inQuotes)
+        {
+            strcopy(problem, sizeof(problem), "a quote is missing somewhere above");
+        }
+        else if (depth > 0)
+        {
+            strcopy(problem, sizeof(problem), "a } is missing somewhere above");
+        }
+        else if (hasKey)
+        {
+            strcopy(problem, sizeof(problem), "the last key has no value");
+        }
+        else if (looseLine > 0)
+        {
+            line = looseLine;
+            strcopy(problem, sizeof(problem), "a value directly inside the main section, is the section with the ID missing?");
+        }
+        else if (needsContent && sections == 0)
+        {
+            strcopy(problem, sizeof(problem), "the file is empty");
+        }
+    }
+
+    if (problem[0] != '\0')
+    {
+        LogError("%s Syntax error in %s, line %d: %s.", STORE_LOG_PREFIX, path, line, problem);
+        return false;
+    }
+    return true;
+}
+
+// Checks and imports a config. "valid" is set to false if it has errors, but what
+// could be read is still returned; null if nothing could be.
+KeyValues ImportConfig(const char[] name, const char[] path, bool needsContent, bool &valid)
+{
+    int entries;
+    if (!CheckConfigSyntax(path, needsContent, entries))
+    {
+        valid = false;
+    }
+
+    KeyValues kv = new KeyValues(name);
+    bool imported = FileExists(path) && kv.ImportFromFile(path);
+    if (imported && entries > 0)
+    {
+        imported = kv.GotoFirstSubKey();
+        kv.Rewind();
+    }
+    if (!imported)
+    {
+        LogError("%s Failed to load config: %s", STORE_LOG_PREFIX, path);
+        valid = false;
+        delete kv;
+    }
+    return kv;
+}
+
+// Returns false if some file has errors. A catalog that was already loaded is
+// kept then; without one, whatever can be read is loaded.
+bool LoadItemsConfig()
+{
+    ArrayList files = new ArrayList(ByteCountToCells(PLATFORM_MAX_PATH));
+    char path[PLATFORM_MAX_PATH];
+    BuildPath(Path_SM, path, sizeof(path), STORE_ITEMS_CONFIG);
+    files.PushString(path);
+    BuildPath(Path_SM, path, sizeof(path), STORE_ITEMS_DIR);
+    AddItemsConfigDirectory(path, files);
+
+    // Everything is imported before the catalog in use is touched.
+    bool valid = true;
+    ArrayList configs = new ArrayList();
+    for (int i = 0; i < files.Length; i++)
+    {
+        files.GetString(i, path, sizeof(path));
+        configs.Push(ImportConfig("Items", path, i == 0, valid));
+    }
+
+    if (valid || g_aItems.Length == 0)
+    {
+        ReplaceCatalog(files, configs);
+    }
+    else
+    {
+        LogError("%s The items were not reloaded: the %d items loaded before are still in use.", STORE_LOG_PREFIX, g_aItems.Length);
+
+        // On a new map their files have to be precached again.
+        StoreItem item;
+        for (int i = 0; i < g_aItems.Length; i++)
+        {
+            g_aItems.GetArray(i, item, sizeof(StoreItem));
+            if (StrEqual(item.type, "skin"))
+            {
+                PrecacheSkin(item);
+            }
+        }
+    }
+
+    for (int i = 0; i < configs.Length; i++)
+    {
+        KeyValues kv = configs.Get(i);
+        delete kv;
+    }
+    delete configs;
+    delete files;
+    return valid;
+}
+
+void ReplaceCatalog(ArrayList files, ArrayList configs)
+{
+    InvalidateOpenMenus();
     g_aItems.Clear();
     InvalidateItemCache();
 
@@ -828,14 +1091,15 @@ void LoadItemsConfig()
     int loadedCustom = 0;
 
     char path[PLATFORM_MAX_PATH];
-    BuildPath(Path_SM, path, sizeof(path), STORE_ITEMS_CONFIG);
-    if (!LoadItemsConfigFile(path, loadedSkins, loadedTags, loadedNameColors, loadedChatColors, loadedCustom))
+    for (int i = 0; i < files.Length; i++)
     {
-        return;
+        KeyValues kv = configs.Get(i);
+        if (kv != null)
+        {
+            files.GetString(i, path, sizeof(path));
+            LoadItemsFromConfig(kv, path, loadedSkins, loadedTags, loadedNameColors, loadedChatColors, loadedCustom);
+        }
     }
-
-    BuildPath(Path_SM, path, sizeof(path), STORE_ITEMS_DIR);
-    LoadItemsConfigDirectory(path, loadedSkins, loadedTags, loadedNameColors, loadedChatColors, loadedCustom);
 
     RebuildItemCache();
     LogMessage("%s Loaded item config: %d items (skins=%d, tags=%d, namecolors=%d, chatcolors=%d, custom=%d).",

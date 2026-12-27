@@ -770,6 +770,16 @@
         "fr" "{GREEN}[Umbrella Store]{DEFAULT} Configuration rechargée. Articles : {LIGHTBLUE}%d{DEFAULT}"
         "de" "{GREEN}[Umbrella Store]{DEFAULT} Konfiguration neu geladen. Artikel: {LIGHTBLUE}%d{DEFAULT}"
     }
+    "Store Reload Failed"
+    {
+        "es" "{GREEN}[Umbrella Store]{DEFAULT} El config tiene errores y no se recargó completo. Ítems en uso: {LIGHTBLUE}%d{DEFAULT}. Mira el log de errores."
+        "en" "{GREEN}[Umbrella Store]{DEFAULT} The config has errors and was not fully reloaded. Items in use: {LIGHTBLUE}%d{DEFAULT}. Check the error log."
+        "ru" "{GREEN}[Umbrella Store]{DEFAULT} В конфигурации есть ошибки, она перезагружена не полностью. Предметов: {LIGHTBLUE}%d{DEFAULT}. Проверьте журнал ошибок."
+        "chi" "{GREEN}[Umbrella Store]{DEFAULT} 配置有错误，未完全重新加载。使用中的物品：{LIGHTBLUE}%d{DEFAULT}。请查看错误日志。"
+        "pt" "{GREEN}[Umbrella Store]{DEFAULT} A configuração tem erros e não foi totalmente recarregada. Itens em uso: {LIGHTBLUE}%d{DEFAULT}. Veja o log de erros."
+        "fr" "{GREEN}[Umbrella Store]{DEFAULT} La configuration contient des erreurs et n'a pas été entièrement rechargée. Articles utilisés : {LIGHTBLUE}%d{DEFAULT}. Consultez le journal d'erreurs."
+        "de" "{GREEN}[Umbrella Store]{DEFAULT} Die Konfiguration hat Fehler und wurde nicht vollständig neu geladen. Artikel in Gebrauch: {LIGHTBLUE}%d{DEFAULT}. Siehe Fehlerprotokoll."
+    }
     "Store Main Menu Title"
     {
         "es" "Umbrella Store | Créditos: %s"

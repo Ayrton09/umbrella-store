@@ -34,7 +34,7 @@ public Plugin myinfo =
     name = "[Umbrella Store] Casino - Roulette",
     author = "Ayrton09",
     description = "Roulette module for Umbrella Store",
-    version = "1.7.0",
+    version = "1.8.0",
     url = ""
 };
 

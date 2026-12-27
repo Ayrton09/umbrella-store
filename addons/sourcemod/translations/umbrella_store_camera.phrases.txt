@@ -109,4 +109,15 @@
         "fr" "Vous ne pouvez pas utiliser cette fonctionnalité lorsque vous êtes mort."
         "de" "Sie können diese Funktion nicht verwenden, während Sie tot sind."
     }
+
+    "Camera Mirror Stand Still"
+    {
+        "es" "Quedate quieto y parado en el piso para usar !mirror."
+        "en" "Stand still on the ground to use !mirror."
+        "ru" "Чтобы использовать !mirror, стойте неподвижно на земле."
+        "chi" "请在地面上站立不动后再使用 !mirror。"
+        "pt" "Fique parado e em pé no chão para usar !mirror."
+        "fr" "Restez debout et immobile au sol pour utiliser !mirror."
+        "de" "Bleiben Sie ruhig auf dem Boden stehen, um !mirror zu verwenden."
+    }
 }

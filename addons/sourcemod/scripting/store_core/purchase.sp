@@ -177,6 +177,12 @@ bool CanPurchaseItemEx(int client, const char[] itemId, char[] reason, int maxle
         return false;
     }
 
+    if (!CanItemBeBought(item))
+    {
+        SetReason(reason, maxlen, "item_unavailable");
+        return false;
+    }
+
     if (g_iCredits[client] < GetItemMinPlanPrice(item))
     {
         SetReason(reason, maxlen, "not_enough_credits");
@@ -187,78 +193,117 @@ bool CanPurchaseItemEx(int client, const char[] itemId, char[] reason, int maxle
     return true;
 }
 
+// One "days:price" entry. Both have to be whole numbers: anything else would
+// become 0, which means permanent or free.
+bool ParseItemPlan(const char[] entry, int &days, int &price)
+{
+    char parts[3][64];
+    if (ExplodeString(entry, ":", parts, sizeof(parts), sizeof(parts[])) != 2
+        || !TryParseNonNegativeAmount(parts[0], days)
+        || !TryParseNonNegativeAmount(parts[1], price))
+    {
+        return false;
+    }
+
+    if (days > 3650)
+    {
+        days = 3650;   // cap rental length at 10 years to bound expiry math
+    }
+    return true;
+}
+
 // Parses an item's rental plans from the "plans" metadata key.
 // Format: "days:price" pairs separated by ';'. days == 0 means permanent.
 // Example: "7:500;30:1500;0:5000". Items without the key get a single
 // permanent plan priced at item.price (fully backward compatible).
-int GetItemPlans(StoreItem item, int planDays[MAX_ITEM_PLANS], int planPrice[MAX_ITEM_PLANS])
+// Only the first MAX_ITEM_PLANS valid entries are used.
+// Returns 0 when the key is there but no entry is valid: the item cannot be
+// bought until it is fixed, instead of being sold for good at the base price.
+int GetItemPlans(StoreItem item, int planDays[MAX_ITEM_PLANS], int planPrice[MAX_ITEM_PLANS], bool logErrors = false)
 {
-    char raw[192];
-    if (!GetItemMetadataValue(item.id, "plans", raw, sizeof(raw)) || raw[0] == '\0')
+    char raw[MAX_ITEM_PLANS_LENGTH];
+    if (!GetItemMetadataValue(item.id, "plans", raw, sizeof(raw)))
     {
         planDays[0] = 0;
         planPrice[0] = item.price;
         return 1;
     }
 
-    char parts[MAX_ITEM_PLANS][32];
-    int n = ExplodeString(raw, ";", parts, sizeof(parts), sizeof(parts[]));
     int count = 0;
-    for (int i = 0; i < n && count < MAX_ITEM_PLANS; i++)
+    int pos = 0;
+    // A text that fills the buffer was cut, and its last price could be another.
+    bool more = strlen(raw) < sizeof(raw) - 1;
+    while (more)
     {
-        TrimString(parts[i]);
-        if (parts[i][0] == '\0')
+        char entry[64];
+        int next = SplitString(raw[pos], ";", entry, sizeof(entry));
+        if (next == -1)
+        {
+            strcopy(entry, sizeof(entry), raw[pos]);
+            more = false;
+        }
+        else
+        {
+            pos += next;
+        }
+
+        bool complete = strlen(entry) < sizeof(entry) - 1;
+        TrimString(entry);
+        if (entry[0] == '\0')
         {
             continue;
         }
 
-        char kv[2][16];
-        if (ExplodeString(parts[i], ":", kv, sizeof(kv), sizeof(kv[])) < 2)
+        int days, price;
+        if (!complete || !ParseItemPlan(entry, days, price))
         {
+            if (logErrors)
+            {
+                LogError("%s Item '%s' has an invalid plan '%s' (use days:price, 0 days = permanent). It was ignored.", STORE_LOG_PREFIX, item.id, entry);
+            }
             continue;
         }
 
-        TrimString(kv[0]);
-        TrimString(kv[1]);
-        int d = StringToInt(kv[0]);
-        int p = StringToInt(kv[1]);
-        if (d < 0 || p < 0)
+        if (count == MAX_ITEM_PLANS)
         {
-            continue;
-        }
-        if (d > 3650)
-        {
-            d = 3650;   // cap rental length at 10 years to bound expiry math
+            if (logErrors)
+            {
+                LogError("%s Item '%s' has more than %d plans. The plan '%s' and the next ones were ignored.", STORE_LOG_PREFIX, item.id, MAX_ITEM_PLANS, entry);
+            }
+            break;
         }
 
-        planDays[count] = d;
-        planPrice[count] = p;
+        planDays[count] = days;
+        planPrice[count] = price;
         count++;
     }
 
-    if (count == 0)
+    if (count == 0 && logErrors)
     {
-        planDays[0] = 0;
-        planPrice[0] = item.price;
-        return 1;
+        LogError("%s Item '%s' has no valid plan in \"plans\", so it cannot be bought. Remove the key to sell it for good at its price.", STORE_LOG_PREFIX, item.id);
     }
-
     return count;
+}
+
+bool CanItemBeBought(StoreItem item)
+{
+    int planDays[MAX_ITEM_PLANS], planPrice[MAX_ITEM_PLANS];
+    return GetItemPlans(item, planDays, planPrice) > 0;
 }
 
 // True if the item explicitly defines a "plans" key (even a single timed plan),
 // so the UI routes through the plan menu instead of the flat buy button.
 bool ItemHasPlans(StoreItem item)
 {
-    char raw[192];
-    return GetItemMetadataValue(item.id, "plans", raw, sizeof(raw)) && raw[0] != '\0';
+    char raw[2];
+    return GetItemMetadataValue(item.id, "plans", raw, sizeof(raw));
 }
 
 int GetItemMinPlanPrice(StoreItem item)
 {
     int planDays[MAX_ITEM_PLANS], planPrice[MAX_ITEM_PLANS];
     int count = GetItemPlans(item, planDays, planPrice);
-    int minPrice = planPrice[0];
+    int minPrice = (count > 0) ? planPrice[0] : item.price;
     for (int i = 1; i < count; i++)
     {
         if (planPrice[i] < minPrice)
@@ -356,18 +401,95 @@ void DeleteExpiredInventoryRows(int client, int now)
     Format(query, sizeof(query),
         "DELETE FROM store_inventory WHERE steamid = '%s' AND expires_at > 0 AND expires_at <= %d",
         safeSteamId, now);
-    g_DB.Query(OnExpiredRentalDeleted, query);
+    g_DB.Query(OnExpiredRentalDeleted, query, GetClientUserId(client));
+}
+
+// Inside a locked transaction, before a player receives an item: a rental that
+// ended may still have its row, and the item could not be added.
+bool DeleteExpiredItemRow(const char[] where, const char[] safeSteamId, const char[] safeItemId)
+{
+    char query[256];
+    Format(query, sizeof(query),
+        "DELETE FROM store_inventory WHERE steamid = '%s' AND item_id = '%s' AND expires_at > 0 AND expires_at <= %d",
+        safeSteamId, safeItemId, GetTime());
+    return ExecuteLockedStoreQuery(where, query);
 }
 
 // Unlike the schema-migration queries, this delete must be reported when it
-// fails: the rows are already gone from memory, so a silent failure means the
-// expired rental comes back on the player's next connect.
+// fails: the rows are already gone from memory. Timer_ExpireRentals tries again,
+// and a rental renewed meanwhile is safe because its row has not expired.
 public void OnExpiredRentalDeleted(Database db, DBResultSet results, const char[] error, any data)
 {
     if (db == null || error[0] != '\0')
     {
         LogStoreError("DeleteExpiredInventoryRows", error);
+
+        int client = GetClientOfUserId(data);
+        if (client > 0)
+        {
+            g_bExpiredRowsLeft[client] = true;
+        }
     }
+}
+
+int FindExpiredRental(int client, const char[] itemId, int now, InventoryItem inv)
+{
+    int index = FindInventoryIndexByItemId(client, itemId);
+    if (index != -1)
+    {
+        g_hInventory[client].GetArray(index, inv, sizeof(InventoryItem));
+        if (inv.expires_at <= 0 || inv.expires_at > now)
+        {
+            return -1;
+        }
+    }
+    return index;
+}
+
+// Takes an expired rental out of memory. Returns false if it is not there or is
+// not expired any more.
+bool ExpireRental(int client, const char[] itemId, int now)
+{
+    InventoryItem inv;
+    int index = FindExpiredRental(client, itemId, now, inv);
+    if (index == -1)
+    {
+        return false;
+    }
+
+    if (inv.is_equipped)
+    {
+        // Its row is about to be deleted, so there is nothing to save.
+        SetItemEquipped(client, itemId, false, false, false, true, false);
+
+        // The forwards may have removed the item or made it last longer.
+        index = FindExpiredRental(client, itemId, now, inv);
+        if (index == -1)
+        {
+            index = FindInventoryIndexByItemId(client, itemId);
+            if (index != -1)
+            {
+                // He keeps it, and its row still says it is equipped.
+                g_hInventory[client].GetArray(index, inv, sizeof(InventoryItem));
+                SaveInventoryEquipChange(client, itemId, inv.is_equipped, null);
+            }
+            return false;
+        }
+    }
+
+    g_hInventory[client].Erase(index);
+    InventoryOwnedSet(client, itemId, false);
+
+    if (IsValidHumanClient(client))
+    {
+        StoreItem item;
+        if (!FindStoreItemById(itemId, item))
+        {
+            strcopy(item.name, sizeof(item.name), itemId);
+        }
+        PrintStorePhrase(client, "%T", "Rental Expired Notify", client, item.name);
+    }
+    return true;
 }
 
 // Periodic sweep that removes rentals which expired while the player is online.
@@ -381,45 +503,39 @@ public Action Timer_ExpireRentals(Handle timer)
             continue;
         }
 
-        bool changed = false;
-        for (int i = g_hInventory[client].Length - 1; i >= 0; i--)
+        // Collected first: the forwards of an unequip run other plugins, which can
+        // add, remove or renew anything in this inventory.
+        ArrayList expired = new ArrayList(ByteCountToCells(32));
+        InventoryItem inv;
+        for (int i = 0; i < g_hInventory[client].Length; i++)
         {
-            InventoryItem inv;
             g_hInventory[client].GetArray(i, inv, sizeof(InventoryItem));
-            if (inv.expires_at <= 0 || inv.expires_at > now)
+            if (inv.expires_at > 0 && inv.expires_at <= now)
             {
-                continue;
-            }
-
-            if (inv.is_equipped)
-            {
-                SetItemEquipped(client, inv.item_id, false, false, false, true);
-            }
-
-            g_hInventory[client].Erase(i);
-            InventoryOwnedSet(client, inv.item_id, false);
-            changed = true;
-
-            if (IsValidHumanClient(client))
-            {
-                StoreItem expiredItem;
-                char displayName[64];
-                if (FindStoreItemById(inv.item_id, expiredItem))
-                {
-                    strcopy(displayName, sizeof(displayName), expiredItem.name);
-                }
-                else
-                {
-                    strcopy(displayName, sizeof(displayName), inv.item_id);
-                }
-                PrintStorePhrase(client, "%T", "Rental Expired Notify", client, displayName);
+                expired.PushString(inv.item_id);
             }
         }
 
+        bool changed = false;
+        char itemId[32];
+        for (int i = 0; i < expired.Length; i++)
+        {
+            expired.GetString(i, itemId, sizeof(itemId));
+            if (ExpireRental(client, itemId, now))
+            {
+                changed = true;
+            }
+        }
+        delete expired;
+
         if (changed)
         {
-            DeleteExpiredInventoryRows(client, now);
             MarkInventoryChanged(client);
+        }
+        if (changed || (g_bExpiredRowsLeft[client] && !g_bDbDown))
+        {
+            g_bExpiredRowsLeft[client] = false;
+            DeleteExpiredInventoryRows(client, now);
         }
     }
 
@@ -436,6 +552,14 @@ void ShowBuyPlanMenu(int client, const char[] itemId)
 
     int planDays[MAX_ITEM_PLANS], planPrice[MAX_ITEM_PLANS];
     int count = GetItemPlans(item, planDays, planPrice);
+    if (count == 0)
+    {
+        PrintStorePhrase(client, "%T", "Item No Longer Exists", client);
+        return;
+    }
+
+    // The prices below are read now, so the menu is as new as they are.
+    g_iMenuInventoryVersion[client] = g_iInventoryVersion[client];
 
     Menu menu = new Menu(MenuHandler_BuyPlan);
     char title[128];
@@ -492,17 +616,13 @@ public int MenuHandler_BuyPlan(Menu menu, MenuAction action, int param1, int par
         strcopy(itemId, sizeof(itemId), body[sep + 1]);
         int idx = StringToInt(idxStr);
 
+        // Checked first: after a reload the same position can be another plan.
         StoreItem item;
-        if (!FindStoreItemById(itemId, item))
+        if (ValidateInventoryMenuAction(param1, g_iMenuInventoryVersion[param1], itemId, false) && FindStoreItemById(itemId, item))
         {
-            return 0;
-        }
-
-        int planDays[MAX_ITEM_PLANS], planPrice[MAX_ITEM_PLANS];
-        int count = GetItemPlans(item, planDays, planPrice);
-        if (idx >= 0 && idx < count)
-        {
-            if (ValidateInventoryMenuAction(param1, g_iMenuInventoryVersion[param1], itemId, false))
+            int planDays[MAX_ITEM_PLANS], planPrice[MAX_ITEM_PLANS];
+            int count = GetItemPlans(item, planDays, planPrice);
+            if (idx >= 0 && idx < count)
             {
                 BuyItem(param1, itemId, false, true, planDays[idx], planPrice[idx]);
             }
@@ -511,6 +631,107 @@ public int MenuHandler_BuyPlan(Menu menu, MenuAction action, int param1, int par
     }
 
     return 0;
+}
+
+// Reads the expiry of an item from the database, without waiting for a callback.
+// Returns false if the query failed.
+bool ReadSavedExpiry(const char[] safeSteamId, const char[] safeItemId, bool &found, int &expiry)
+{
+    char query[256];
+    Format(query, sizeof(query), "SELECT expires_at FROM store_inventory WHERE steamid = '%s' AND item_id = '%s'", safeSteamId, safeItemId);
+    DBResultSet results = SQL_Query(g_DB, query);
+    if (results == null)
+    {
+        char error[256];
+        SQL_GetError(g_DB, error, sizeof(error));
+        LogStoreError("ReadSavedExpiry", error);
+        return false;
+    }
+
+    found = results.FetchRow();
+    expiry = found ? results.FetchInt(0) : 0;
+    delete results;
+    return true;
+}
+
+// Inside the transaction. The row is only written if it still ends when the
+// player saw it end: any other expiry, even the new one, means that nothing
+// would be added, so the renewal is refused and not charged.
+bool RenewSavedRental(const char[] safeSteamId, const char[] safeItemId, int oldExpiry, int newExpiry)
+{
+    char query[256];
+    Format(query, sizeof(query),
+        "UPDATE store_inventory SET expires_at = %d WHERE steamid = '%s' AND item_id = '%s' AND expires_at = %d",
+        newExpiry, safeSteamId, safeItemId, oldExpiry);
+    return ExecuteLockedStoreQuery("BuyItem", query) && SQL_GetAffectedRows(g_DB) == 1;
+}
+
+// After a renewal was refused: makes the rental in memory match its row.
+// Returns true if they were different.
+bool ReconcileRental(int client, const char[] itemId, const char[] safeSteamId, const char[] safeItemId)
+{
+    bool found;
+    int expiry;
+    if (g_bDbDown || !ReadSavedExpiry(safeSteamId, safeItemId, found, expiry))
+    {
+        return false;
+    }
+
+    int index = FindInventoryIndexByItemId(client, itemId);
+    if (index == -1)
+    {
+        return false;
+    }
+
+    InventoryItem inv;
+    g_hInventory[client].GetArray(index, inv, sizeof(InventoryItem));
+    if (found && expiry == inv.expires_at)
+    {
+        return false;
+    }
+
+    LogError("%s The rental of '%s' by %s was different in the database (%s), so it was not renewed or charged.",
+        STORE_LOG_PREFIX, itemId, safeSteamId, found ? "another expiry" : "no row");
+
+    int now = GetTime();
+    inv.expires_at = found ? expiry : now;
+    g_hInventory[client].SetArray(index, inv, sizeof(InventoryItem));
+    if (inv.expires_at > 0 && inv.expires_at <= now)
+    {
+        ExpireRental(client, itemId, now);
+        g_bExpiredRowsLeft[client] = true;
+    }
+    MarkInventoryChanged(client);
+    return true;
+}
+
+bool CheckPurchase(int client, const char[] itemId, bool notify)
+{
+    char reason[64];
+    if (!CanPurchaseItemEx(client, itemId, reason, sizeof(reason)))
+    {
+        if (notify)
+        {
+            if (StrEqual(reason, "not_enough_credits"))
+            {
+                PrintStorePhrase(client, "%T", "Not Enough Credits", client);
+            }
+            else if (StrEqual(reason, "no_access"))
+            {
+                PrintStorePhrase(client, "%T", "No Access Item", client);
+            }
+            else if (StrEqual(reason, "already_owned"))
+            {
+                PrintStorePhrase(client, "%T", "Already Owns Item", client);
+            }
+            else
+            {
+                PrintStorePhrase(client, "%T", "Item No Longer Exists", client);
+            }
+        }
+        return false;
+    }
+    return true;
 }
 
 bool BuyItem(int client, const char[] itemId, bool equipAfterPurchase = false, bool notify = true, int planDays = 0, int planPrice = -1)
@@ -540,32 +761,18 @@ bool BuyItem(int client, const char[] itemId, bool equipAfterPurchase = false, b
         return false;
     }
 
-    char reason[64];
-    if (!CanPurchaseItemEx(client, item.id, reason, sizeof(reason)))
+    if (!CheckPurchase(client, item.id, notify))
     {
-        if (notify)
-        {
-            if (StrEqual(reason, "not_enough_credits"))
-            {
-                PrintStorePhrase(client, "%T", "Not Enough Credits", client);
-            }
-            else if (StrEqual(reason, "no_access"))
-            {
-                PrintStorePhrase(client, "%T", "No Access Item", client);
-            }
-            else if (StrEqual(reason, "already_owned"))
-            {
-                PrintStorePhrase(client, "%T", "Already Owns Item", client);
-            }
-            else
-            {
-                PrintStorePhrase(client, "%T", "Item No Longer Exists", client);
-            }
-        }
         return false;
     }
 
     if (ForwardPurchasePre(client, item.id, equipAfterPurchase) >= Plugin_Handled)
+    {
+        return false;
+    }
+
+    // The forward runs other plugins: one may have given him this very item.
+    if (!CheckPurchase(client, item.id, notify))
     {
         return false;
     }
@@ -599,7 +806,8 @@ bool BuyItem(int client, const char[] itemId, bool equipAfterPurchase = false, b
         effectivePrice = 0;
     }
     bool isRenewal = PlayerOwnsItem(client, item.id);
-    int newExpiry = ComputeRentalExpiry(planDays, GetInventoryExpiry(client, item.id));
+    int oldExpiry = GetInventoryExpiry(client, item.id);
+    int newExpiry = ComputeRentalExpiry(planDays, oldExpiry);
     if (newExpiry < 0)
     {
         if (notify)
@@ -625,18 +833,9 @@ bool BuyItem(int client, const char[] itemId, bool equipAfterPurchase = false, b
         return false;
     }
 
-    if (isRenewal)
-    {
-        Format(query, sizeof(query),
-            "UPDATE store_inventory SET expires_at = %d WHERE steamid = '%s' AND item_id = '%s'",
-            newExpiry, safeSteamId, safeItemId);
-    }
-    else
-    {
-        Format(query, sizeof(query),
-            "INSERT INTO store_inventory (steamid, item_id, is_equipped, expires_at) VALUES ('%s', '%s', 0, %d)",
-            safeSteamId, safeItemId, newExpiry);
-    }
+    Format(query, sizeof(query),
+        "INSERT INTO store_inventory (steamid, item_id, is_equipped, expires_at) VALUES ('%s', '%s', 0, %d)",
+        safeSteamId, safeItemId, newExpiry);
 
     if (!BeginLockedStoreTransaction("BuyItem"))
     {
@@ -651,10 +850,21 @@ bool BuyItem(int client, const char[] itemId, bool equipAfterPurchase = false, b
         return false;
     }
 
-    if (!ExecuteLockedStoreQuery("BuyItem", query, 1, isRenewal))
+    bool saved;
+    if (isRenewal)
+    {
+        saved = RenewSavedRental(safeSteamId, safeItemId, oldExpiry, newExpiry);
+    }
+    else
+    {
+        saved = DeleteExpiredItemRow("BuyItem", safeSteamId, safeItemId) && ExecuteLockedStoreQuery("BuyItem", query, 1);
+    }
+
+    if (!saved)
     {
         RollbackLockedStoreTransaction("BuyItem");
-        PrintStorePhrase(client, "%T", "Store Transaction Failed", client);
+        bool changed = isRenewal && ReconcileRental(client, item.id, safeSteamId, safeItemId);
+        PrintStorePhrase(client, "%T", changed ? "Inventory Changed Reopen" : "Store Transaction Failed", client);
         return false;
     }
 
@@ -666,6 +876,7 @@ bool BuyItem(int client, const char[] itemId, bool equipAfterPurchase = false, b
 
     // Balance and inventory are both updated before any forward runs.
     g_iCredits[client] = newCredits;
+    SetSavedCredits(client, newCredits);
 
     if (isRenewal)
     {
@@ -746,9 +957,8 @@ bool SellItem(int client, const char[] itemId)
         return false;
     }
 
-    if (HasActiveMarketplaceListing(client, item.id))
+    if (IsItemHeldByMarketplace(client, item.id))
     {
-        PrintStorePhrase(client, "%T", "Market Item Listed Already", client);
         return false;
     }
 
@@ -809,6 +1019,7 @@ bool SellItem(int client, const char[] itemId)
     InventoryOwnedSet(client, item.id, false);
     MarkInventoryChanged(client);
     g_iCredits[client] = newCredits;
+    SetSavedCredits(client, newCredits);
     char sellReason[64];
     Format(sellReason, sizeof(sellReason), "sell:%s", item.id);
     ReportCreditsChanged(client, refund, sellReason, false, true);

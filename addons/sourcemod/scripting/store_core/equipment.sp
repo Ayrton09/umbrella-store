@@ -345,7 +345,7 @@ void ConsumeEquipCooldown(int client)
     }
 }
 
-bool SetItemEquipped(int client, const char[] itemId, bool equipNow, bool notify = true, bool respectCooldown = true, bool force = false)
+bool SetItemEquipped(int client, const char[] itemId, bool equipNow, bool notify = true, bool respectCooldown = true, bool force = false, bool persist = true)
 {
     if (!IsStoreEnabled() || !IsValidHumanClient(client) || !g_bIsLoaded[client] || g_hInventory[client] == null)
     {
@@ -382,12 +382,21 @@ bool SetItemEquipped(int client, const char[] itemId, bool equipNow, bool notify
 
     if (view_as<bool>(targetInv.is_equipped) == equipNow)
     {
-        if (equipNow && UnequipConflictingItemsForTarget(client, targetIndex, targetItem))
+        if (!equipNow)
         {
-            MarkInventoryChanged(client);
+            return true;
         }
 
-        return true;
+        ArrayList leftovers = GetConflictingItemsForTarget(client, targetIndex, targetItem);
+        bool saved = (leftovers.Length == 0 || SaveInventoryEquipChange(client, "", 0, leftovers));
+        if (saved && leftovers.Length > 0)
+        {
+            ApplyUnequippedItems(client, leftovers);
+            MarkInventoryChanged(client);
+            ForwardUnequippedItems(client, leftovers);
+        }
+        delete leftovers;
+        return saved;
     }
 
     if (equipNow)
@@ -412,11 +421,28 @@ bool SetItemEquipped(int client, const char[] itemId, bool equipNow, bool notify
         return false;
     }
 
-    if (!force && equipNow && HasActiveMarketplaceListing(client, itemId))
+    if (!force && equipNow && IsItemHeldByMarketplace(client, itemId, notify))
     {
+        return false;
+    }
+
+    // The forward and the marketplace check run other code.
+    targetIndex = FindInventoryIndexByItemId(client, itemId);
+    if (targetIndex == -1)
+    {
+        return false;
+    }
+    g_hInventory[client].GetArray(targetIndex, targetInv, sizeof(InventoryItem));
+
+    // Saved first: a change the database does not have would be announced, seen
+    // by every module and lost on the next connection.
+    ArrayList unequipped = equipNow ? GetConflictingItemsForTarget(client, targetIndex, targetItem) : null;
+    if (persist && !SaveInventoryEquipChange(client, itemId, equipNow ? 1 : 0, unequipped))
+    {
+        delete unequipped;
         if (notify)
         {
-            PrintStorePhrase(client, "%T", "Market Item Listed Already", client);
+            PrintStorePhrase(client, "%T", "Store Transaction Failed", client);
         }
         return false;
     }
@@ -428,11 +454,11 @@ bool SetItemEquipped(int client, const char[] itemId, bool equipNow, bool notify
 
     if (equipNow)
     {
-        UnequipConflictingItemsForTarget(client, targetIndex, targetItem);
-
+        ApplyUnequippedItems(client, unequipped);
         targetInv.is_equipped = 1;
         g_hInventory[client].SetArray(targetIndex, targetInv, sizeof(InventoryItem));
-        SaveInventoryEquipState(client, itemId, 1);
+        ForwardUnequippedItems(client, unequipped);
+        delete unequipped;
 
         if (notify)
         {
@@ -448,7 +474,6 @@ bool SetItemEquipped(int client, const char[] itemId, bool equipNow, bool notify
     {
         targetInv.is_equipped = 0;
         g_hInventory[client].SetArray(targetIndex, targetInv, sizeof(InventoryItem));
-        SaveInventoryEquipState(client, itemId, 0);
 
         if (notify)
         {
@@ -490,9 +515,10 @@ void ToggleEquip(int client, const char[] itemId)
     SetItemEquipped(client, itemId, !view_as<bool>(targetInv.is_equipped), true, true);
 }
 
-bool UnequipConflictingItemsForTarget(int client, int targetIndex, StoreItem targetItem)
+// Ids of the equipped items that cannot stay on together with the target.
+ArrayList GetConflictingItemsForTarget(int client, int targetIndex, StoreItem targetItem)
 {
-    bool changed = false;
+    ArrayList conflicts = new ArrayList(ByteCountToCells(32));
     InventoryItem inv;
     StoreItem otherItem;
 
@@ -504,48 +530,67 @@ bool UnequipConflictingItemsForTarget(int client, int targetIndex, StoreItem tar
         }
 
         g_hInventory[client].GetArray(i, inv, sizeof(InventoryItem));
-        if (!inv.is_equipped)
+        if (inv.is_equipped && FindStoreItemById(inv.item_id, otherItem) && ShouldUnequipSameCategory(targetItem, otherItem))
         {
-            continue;
+            conflicts.PushString(inv.item_id);
         }
-
-        if (!FindStoreItemById(inv.item_id, otherItem))
-        {
-            continue;
-        }
-
-        if (!ShouldUnequipSameCategory(targetItem, otherItem))
-        {
-            continue;
-        }
-
-        inv.is_equipped = 0;
-        g_hInventory[client].SetArray(i, inv, sizeof(InventoryItem));
-        SaveInventoryEquipState(client, inv.item_id, 0);
-        ForwardItemEquipped(client, inv.item_id, false);
-        ForwardEquipPost(client, inv.item_id, false);
-        ForwardInventoryChanged(client, inv.item_id, "unequip");
-        changed = true;
     }
 
-    return changed;
+    return conflicts;
+}
+
+void ApplyUnequippedItems(int client, ArrayList itemIds)
+{
+    char itemId[32];
+    InventoryItem inv;
+    for (int i = 0; i < itemIds.Length; i++)
+    {
+        itemIds.GetString(i, itemId, sizeof(itemId));
+        int index = FindInventoryIndexByItemId(client, itemId);
+        if (index != -1)
+        {
+            g_hInventory[client].GetArray(index, inv, sizeof(InventoryItem));
+            inv.is_equipped = 0;
+            g_hInventory[client].SetArray(index, inv, sizeof(InventoryItem));
+        }
+    }
+}
+
+void ForwardUnequippedItems(int client, ArrayList itemIds)
+{
+    char itemId[32];
+    for (int i = 0; i < itemIds.Length; i++)
+    {
+        itemIds.GetString(i, itemId, sizeof(itemId));
+        ForwardItemEquipped(client, itemId, false);
+        ForwardEquipPost(client, itemId, false);
+        ForwardInventoryChanged(client, itemId, "unequip");
+    }
 }
 
 void NormalizeEquippedItemConflicts(int client)
 {
-    if (!IsValidHumanClient(client) || g_hInventory[client] == null)
+    if (!IsValidClientConnected(client) || g_hInventory[client] == null)
     {
+        return;
+    }
+
+    // Loaded before entering the game: OnClientPutInServer does it, when the
+    // modules can act on the forwards.
+    if (!IsClientInGame(client))
+    {
+        g_bEquipConflictsLeft[client] = true;
         return;
     }
 
     InventoryItem keeperInv, otherInv;
     StoreItem keeperItem, otherItem;
-    bool changed = false;
+    ArrayList unequipped = new ArrayList(ByteCountToCells(32));
 
     for (int i = 0; i < g_hInventory[client].Length; i++)
     {
         g_hInventory[client].GetArray(i, keeperInv, sizeof(InventoryItem));
-        if (!keeperInv.is_equipped || !FindStoreItemById(keeperInv.item_id, keeperItem))
+        if (!keeperInv.is_equipped || unequipped.FindString(keeperInv.item_id) != -1 || !FindStoreItemById(keeperInv.item_id, keeperItem))
         {
             continue;
         }
@@ -553,7 +598,7 @@ void NormalizeEquippedItemConflicts(int client)
         for (int j = i + 1; j < g_hInventory[client].Length; j++)
         {
             g_hInventory[client].GetArray(j, otherInv, sizeof(InventoryItem));
-            if (!otherInv.is_equipped || !FindStoreItemById(otherInv.item_id, otherItem))
+            if (!otherInv.is_equipped || unequipped.FindString(otherInv.item_id) != -1 || !FindStoreItemById(otherInv.item_id, otherItem))
             {
                 continue;
             }
@@ -563,19 +608,29 @@ void NormalizeEquippedItemConflicts(int client)
                 continue;
             }
 
-            otherInv.is_equipped = 0;
-            g_hInventory[client].SetArray(j, otherInv, sizeof(InventoryItem));
-            SaveInventoryEquipState(client, otherInv.item_id, 0);
-            ForwardItemEquipped(client, otherInv.item_id, false);
-            ForwardEquipPost(client, otherInv.item_id, false);
-            ForwardInventoryChanged(client, otherInv.item_id, "unequip");
-            changed = true;
+            unequipped.PushString(otherInv.item_id);
         }
     }
 
-    if (changed)
+    // Saved first, like every other change. FinishEquipConflicts tries again.
+    g_bEquipConflictsLeft[client] = unequipped.Length > 0 && !SaveInventoryEquipChange(client, "", 0, unequipped);
+    if (unequipped.Length > 0 && !g_bEquipConflictsLeft[client])
     {
+        ApplyUnequippedItems(client, unequipped);
         MarkInventoryChanged(client);
+        ForwardUnequippedItems(client, unequipped);
+    }
+    delete unequipped;
+}
+
+void FinishEquipConflicts()
+{
+    for (int i = 1; i <= MaxClients && !g_bDbDown; i++)
+    {
+        if (g_bEquipConflictsLeft[i] && g_bIsLoaded[i])
+        {
+            NormalizeEquippedItemConflicts(i);
+        }
     }
 }
 

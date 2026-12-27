@@ -35,6 +35,7 @@
 #define PREVIEW_DISTANCE         100.0
 #define PREVIEW_Z_OFFSET         60.0
 #define MAX_ITEM_PLANS 6
+#define MAX_ITEM_PLANS_LENGTH 512
 
 // =========================================================================
 // ESTRUCTURAS Y LISTAS
@@ -194,7 +195,10 @@ Handle g_hDbRetryTimer = null;
 int g_iDbLockDepth = 0;
 float g_fDbLockTime = 0.0;
 bool g_bDbDown = false;
+// A transaction may still be open on the connection. Only a ROLLBACK the
+// database confirmed clears it, and the store stays down until then.
 bool g_bDbRollbackPending = false;
+bool g_bDbProbeRunning = false;
 bool g_bIsMySQL = false;
 bool g_bLateDatabaseReady = false;
 bool g_bTableSetupFailed = false;
@@ -278,6 +282,29 @@ StoreAdminAction g_AdminMenuAction[MAXPLAYERS + 1];
 int g_iAdminMenuTarget[MAXPLAYERS + 1] = {0, ...};
 bool g_bAwaitingAdminCreditAmount[MAXPLAYERS + 1] = {false, ...};
 bool g_bCreditsDirty[MAXPLAYERS + 1] = {false, ...};
+// The balance the database holds, as far as this server knows.
+int g_iSavedCredits[MAXPLAYERS + 1] = {0, ...};
+
+// Balance of a player who left before it could be saved.
+enum struct PendingSave
+{
+    char steamid[32];
+    char name[64];
+    int saved;       // what the database held
+    int credits;     // what the player left with
+    int unconfirmed; // see g_iUnconfirmedSave
+    int rest;        // what did not fit under the credit limit yet
+    char op_id[64];  // attempt that may already be in the database, see FlushPendingSave
+}
+ArrayList g_hPendingSaves = null;
+int g_iNextPendingSave = 0;
+// Balance of a save that MySQL may have done although it reported an error (the
+// answer can be lost with the connection), or -1.
+int g_iUnconfirmedSave[MAXPLAYERS + 1] = {-1, ...};
+bool g_bExpiredRowsLeft[MAXPLAYERS + 1] = {false, ...};
+bool g_bEquipConflictsLeft[MAXPLAYERS + 1] = {false, ...};
+char g_szLeavingSteamId[MAXPLAYERS + 1][32];
+char g_szLeavingName[MAXPLAYERS + 1][64];
 float g_fLastActivity[MAXPLAYERS + 1] = {0.0, ...};
 int g_iCreditReasonTime[MAXPLAYERS + 1] = {0, ...};
 int g_iCreditReasonKill[MAXPLAYERS + 1] = {0, ...};
@@ -374,7 +401,7 @@ public Plugin myinfo =
     name = "[Umbrella Store] Core",
     author = "Ayrton09",
     description = "Core store module for Umbrella Store",
-    version = "1.7.0",
+    version = "1.8.0",
     url = ""
 };
 
@@ -542,6 +569,14 @@ public void OnPluginEnd()
     // flushes pending balances: without this every credit earned since the last
     // autosave tick is lost for everyone currently online.
     SaveDirtyPlayers();
+    for (int i = 1; i <= MaxClients; i++)
+    {
+        if (g_bIsLoaded[i] && g_bCreditsDirty[i] && CaptureLeavingClient(i))
+        {
+            StorePendingSave(i);
+        }
+    }
+    ShutdownPendingSaves();
 
     for (int i = 1; i <= MaxClients; i++)
     {
@@ -563,9 +598,11 @@ public void OnMapEnd()
 
 public void OnClientDisconnect(int client)
 {
-    if (!IsFakeClient(client) && g_bIsLoaded[client] && !SavePlayer(client))
+    if (!IsFakeClient(client) && g_bIsLoaded[client])
     {
-        SavePlayerQueued(client);
+        // The SteamID is no longer available in OnClientDisconnect_Post.
+        CaptureLeavingClient(client);
+        SavePlayer(client);
     }
 }
 
@@ -575,6 +612,10 @@ public void OnClientDisconnect(int client)
 // the player to still be loaded so it is applied and persisted.
 public void OnClientDisconnect_Post(int client)
 {
+    if (g_bIsLoaded[client] && g_bCreditsDirty[client])
+    {
+        StorePendingSave(client);
+    }
     ResetClientData(client, true);
 }
 
@@ -601,6 +642,12 @@ public void OnClientPutInServer(int client)
     if (g_bLateDatabaseReady && !g_bIsLoaded[client] && !g_bIsLoading[client])
     {
         LoadPlayer(client);
+    }
+
+    // The inventory is often loaded before the player is in the game.
+    if (g_bIsLoaded[client] && g_bEquipConflictsLeft[client])
+    {
+        NormalizeEquippedItemConflicts(client);
     }
 }
 

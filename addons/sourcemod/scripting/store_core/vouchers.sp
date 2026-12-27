@@ -304,7 +304,7 @@ bool RedeemVoucherCode(int client, const char[] rawCode)
         char safeItemId[64];
         EscapeStringSafe(item.id, safeItemId, sizeof(safeItemId));
         Format(query, sizeof(query), "INSERT INTO store_inventory (steamid, item_id, is_equipped) VALUES ('%s', '%s', 0)", safeSteamId, safeItemId);
-        if (!ExecuteLockedStoreQuery("RedeemVoucher", query, 1))
+        if (!DeleteExpiredItemRow("RedeemVoucher", safeSteamId, safeItemId) || !ExecuteLockedStoreQuery("RedeemVoucher", query, 1))
         {
             RollbackLockedStoreTransaction("RedeemVoucher");
             PrintStorePhrase(client, "%T", "Store Transaction Failed", client);
@@ -344,6 +344,7 @@ bool RedeemVoucherCode(int client, const char[] rawCode)
         if (TryComputeCreditBalance(g_iCredits[client], credits, newBalance))
         {
             g_iCredits[client] = newBalance;
+            SetSavedCredits(client, newBalance);
             creditsApplied = true;
         }
         else

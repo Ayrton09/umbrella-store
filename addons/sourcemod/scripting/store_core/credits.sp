@@ -92,6 +92,7 @@ void SetupCreditCvars()
     gCvarMarketFeePercent = CreateConVar("umbrella_store_market_fee_percent", "5", "Marketplace fee percentage applied to completed sales.", FCVAR_NONE, true, 0.0, true, 100.0);
     HookConVarChange(gCvarStoreEnabled, OnStoreEnabledChanged);
     HookConVarChange(gCvarStoreAdminFlag, OnStoreAdminFlagChanged);
+    HookConVarChange(gCvarSellPercent, OnSellPercentChanged);
     HookConVarChange(gCvarCreditsTimeInterval, OnCreditTimerSettingsChanged);
     HookConVarChange(gCvarCreditsAutosaveInterval, OnCreditTimerSettingsChanged);
 
@@ -546,11 +547,13 @@ bool ApplyCreditDeltasAtomic(int clientA, int deltaA, const char[] reasonA, int 
     if (deltaA != 0)
     {
         g_iCredits[clientA] = nextA;
+        SetSavedCredits(clientA, nextA);
     }
 
     if (clientB > 0 && deltaB != 0)
     {
         g_iCredits[clientB] = nextB;
+        SetSavedCredits(clientB, nextB);
     }
 
     if (deltaA != 0)
@@ -739,6 +742,10 @@ bool IsStringNumeric(const char[] value)
 bool TryParseBoundedInt(const char[] value, bool allowZero, int maxValue, int &result)
 {
     char buffer[32];
+    if (strlen(value) >= sizeof(buffer))
+    {
+        return false;   // it would be cut and become another number
+    }
     strcopy(buffer, sizeof(buffer), value);
     TrimString(buffer);
 
@@ -782,6 +789,10 @@ bool TryParseCreditAmount(const char[] value, int &amount)
 bool TryParseSignedCreditAmount(const char[] value, int &amount)
 {
     char buffer[32];
+    if (strlen(value) >= sizeof(buffer))
+    {
+        return false;
+    }
     strcopy(buffer, sizeof(buffer), value);
     TrimString(buffer);
 

@@ -98,7 +98,7 @@ bool GiveItemToClient(int client, const char[] itemId, bool equip = false, bool 
         return false;
     }
 
-    if (!ExecuteLockedStoreQuery("GiveItemToClient", query, 1))
+    if (!DeleteExpiredItemRow("GiveItemToClient", safeSteamId, safeItemId) || !ExecuteLockedStoreQuery("GiveItemToClient", query, 1))
     {
         RollbackLockedStoreTransaction("GiveItemToClient");
         return false;
@@ -128,6 +128,57 @@ bool GiveItemToClient(int client, const char[] itemId, bool equip = false, bool 
         SavePlayer(client);
     }
 
+    return true;
+}
+
+// Inside a transaction. The player ends up with the item for good: a rental he
+// already has becomes permanent, and one he already owns stays as it is. The row
+// gets the equipped state in memory, also over a rental that ended and is still
+// in one of the two.
+bool SaveRewardItem(const char[] where, int client, const char[] safeSteamId, const char[] itemId)
+{
+    char safeItemId[80], query[320];
+    if (!EscapeStringSafe(itemId, safeItemId, sizeof(safeItemId)))
+    {
+        return false;
+    }
+
+    InventoryItem inv;
+    int index = FindInventoryIndexByItemId(client, itemId);
+    if (index != -1)
+    {
+        g_hInventory[client].GetArray(index, inv, sizeof(InventoryItem));
+    }
+
+    Format(query, sizeof(query), "INSERT INTO store_inventory (steamid, item_id, is_equipped, expires_at) VALUES ('%s', '%s', %d, 0) %s is_equipped = %d, expires_at = 0",
+        safeSteamId, safeItemId, inv.is_equipped, g_bIsMySQL ? "ON DUPLICATE KEY UPDATE" : "ON CONFLICT(steamid, item_id) DO UPDATE SET", inv.is_equipped);
+    return ExecuteLockedStoreQuery(where, query);
+}
+
+// Memory side of SaveRewardItem, once committed. Returns false if nothing changed
+// because he already owned it.
+bool ApplyRewardItem(int client, const char[] itemId)
+{
+    InventoryItem inv;
+    int index = FindInventoryIndexByItemId(client, itemId);
+    if (index != -1)
+    {
+        g_hInventory[client].GetArray(index, inv, sizeof(InventoryItem));
+        if (inv.expires_at == 0)
+        {
+            return false;
+        }
+        inv.expires_at = 0;
+        g_hInventory[client].SetArray(index, inv, sizeof(InventoryItem));
+    }
+    else
+    {
+        strcopy(inv.item_id, sizeof(inv.item_id), itemId);
+        g_hInventory[client].PushArray(inv, sizeof(InventoryItem));
+        InventoryOwnedSet(client, itemId, true);
+    }
+
+    MarkInventoryChanged(client);
     return true;
 }
 
@@ -205,6 +256,21 @@ void MarkInventoryChanged(int client)
     {
         g_iInventoryVersion[client]++;
     }
+}
+
+// Prices changed: a menu that is already open shows the old ones, so choosing
+// something in it asks the player to open it again.
+void InvalidateOpenMenus()
+{
+    for (int client = 1; client <= MaxClients; client++)
+    {
+        MarkInventoryChanged(client);
+    }
+}
+
+public void OnSellPercentChanged(ConVar convar, const char[] oldValue, const char[] newValue)
+{
+    InvalidateOpenMenus();
 }
 
 bool ValidateInventoryMenuAction(int client, int expectedVersion, const char[] itemId = "", bool mustOwn = false)

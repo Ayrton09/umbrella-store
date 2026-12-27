@@ -122,29 +122,36 @@ void ClearLoadedQuestConfigEntries()
     g_aQuestConfigBaseValid.Clear();
 }
 
-void LoadQuestConfig()
+// Returns false if the file has errors. The quests that were already loaded are
+// kept then; without any, whatever can be read is loaded.
+bool LoadQuestConfig()
 {
-    ClearLoadedQuestConfigEntries();
-
     char path[PLATFORM_MAX_PATH];
     BuildPath(Path_SM, path, sizeof(path), STORE_QUESTS_CONFIG);
     if (!FileExists(path))
     {
-        return;
+        ClearLoadedQuestConfigEntries();
+        return true;
     }
 
-    KeyValues kv = new KeyValues("Quests");
-    if (!kv.ImportFromFile(path))
+    bool valid = true;
+    KeyValues kv = ImportConfig("Quests", path, true, valid);
+    if (!valid && g_aQuestConfigIds.Length > 0)
     {
-        LogError("%s Failed to load quest config: %s", STORE_LOG_PREFIX, path);
+        LogError("%s The quests were not reloaded: the %d quests loaded before are still in use.", STORE_LOG_PREFIX, g_aQuestConfigIds.Length);
         delete kv;
-        return;
+        return false;
+    }
+    if (kv == null)
+    {
+        return false;
     }
 
+    ClearLoadedQuestConfigEntries();
     if (!kv.GotoFirstSubKey())
     {
         delete kv;
-        return;
+        return valid;
     }
 
     do
@@ -206,6 +213,7 @@ void LoadQuestConfig()
     while (kv.GotoNextKey());
 
     delete kv;
+    return valid;
 }
 
 bool UnregisterQuestInternal(const char[] questId)
@@ -711,9 +719,10 @@ bool UpdateQuestProgressInternal(int client, const char[] questId, int value, bo
     {
         return false;
     }
+    // Not zero: that would write over the real count and reward past the limit.
     if (!GetQuestCompletionCount(client, questId, completionCount))
     {
-        completionCount = 0;
+        return false;
     }
 
     bool lockedByWindow = false;
@@ -745,6 +754,19 @@ bool UpdateQuestProgressInternal(int client, const char[] questId, int value, bo
         && !TryComputeCreditBalance(g_iCredits[client], definition.reward_credits, rewardNewCredits))
     {
         LogMessage("%s Quest '%s' reward for client %N deferred: credit balance would exceed the store maximum.", STORE_LOG_PREFIX, questId, client);
+        shouldReward = false;
+    }
+
+    // Same with an item that is not in the catalog. Logged once, not on every
+    // progress event that follows.
+    StoreItem rewardItem;
+    bool givesItem = definition.reward_item[0] != '\0';
+    if (shouldReward && givesItem && !FindStoreItemById(definition.reward_item, rewardItem))
+    {
+        if (currentProgress < definition.goal)
+        {
+            LogError("%s Quest '%s' reward for client %N deferred: item '%s' does not exist.", STORE_LOG_PREFIX, questId, client, definition.reward_item);
+        }
         shouldReward = false;
     }
 
@@ -792,7 +814,7 @@ bool UpdateQuestProgressInternal(int client, const char[] questId, int value, bo
         return false;
     }
 
-    // The completion count, the progress state and any credit reward must land
+    // The completion count, the progress state and the whole reward must land
     // as one transaction. Committing the count without the progress state (the
     // old non-transactional path for item-only quests) permanently marks a
     // non-repeatable quest as maxed out while never delivering its reward.
@@ -800,6 +822,12 @@ bool UpdateQuestProgressInternal(int client, const char[] questId, int value, bo
     playerQuery[0] = '\0';
     if (shouldReward && definition.reward_credits > 0
         && !BuildPlayerUpsertQueryForCredits(client, rewardNewCredits, playerQuery, sizeof(playerQuery)))
+    {
+        return false;
+    }
+
+    char steamid[32], safeSteamId[64];
+    if (!GetClientSteamIdSafe(client, steamid, sizeof(steamid)) || !EscapeStringSafe(steamid, safeSteamId, sizeof(safeSteamId)))
     {
         return false;
     }
@@ -827,6 +855,12 @@ bool UpdateQuestProgressInternal(int client, const char[] questId, int value, bo
         return false;
     }
 
+    if (shouldReward && givesItem && !SaveRewardItem("AdvanceQuestProgress", client, safeSteamId, rewardItem.id))
+    {
+        RollbackLockedStoreTransaction("AdvanceQuestProgress");
+        return false;
+    }
+
     if (!CommitLockedStoreTransaction("AdvanceQuestProgress"))
     {
         return false;
@@ -834,20 +868,35 @@ bool UpdateQuestProgressInternal(int client, const char[] questId, int value, bo
 
     if (shouldReward)
     {
+        // Balance and inventory are both updated before any forward runs.
+        if (definition.reward_credits > 0)
+        {
+            g_iCredits[client] = rewardNewCredits;
+            SetSavedCredits(client, rewardNewCredits);
+        }
+        bool itemGiven = givesItem && ApplyRewardItem(client, rewardItem.id);
+
         if (definition.reward_credits > 0)
         {
             char reason[96];
             Format(reason, sizeof(reason), "quest:%s", questId);
-            g_iCredits[client] += definition.reward_credits;
             ReportCreditsChanged(client, definition.reward_credits, reason, false, true);
         }
 
-        if (definition.reward_item[0] != '\0')
+        if (itemGiven)
         {
-            if (!GiveItemToClient(client, definition.reward_item, view_as<bool>(definition.reward_item_equip), true))
+            ForwardInventoryChanged(client, rewardItem.id, "give");
+            LogAuditEvent(0, client, "give_item", rewardItem.id, 0, "quest");
+            if (definition.reward_item_equip)
             {
-                LogError("%s Quest '%s' could not reward item '%s' to client %N.", STORE_LOG_PREFIX, questId, definition.reward_item, client);
+                SetItemEquipped(client, rewardItem.id, true, true, false);
             }
+        }
+        else if (givesItem)
+        {
+            // The quest still counts and pays its credits: he has the item.
+            PrintStorePhrase(client, "%T", "Already Owns Item", client);
+            definition.reward_item[0] = '\0';
         }
 
         char rewardText[128];

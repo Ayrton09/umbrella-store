@@ -26,11 +26,18 @@ int GetMarketplaceFeePercent()
     return (gCvarMarketFeePercent != null) ? gCvarMarketFeePercent.IntValue : 5;
 }
 
-bool HasActiveMarketplaceListingForSteamId(const char[] steamid, const char[] itemId)
+enum MarketListingState
+{
+    MarketListing_Unknown = 0,  // the database did not answer
+    MarketListing_None,
+    MarketListing_Active
+};
+
+MarketListingState GetMarketplaceListingState(const char[] steamid, const char[] itemId)
 {
     if (g_DB == null || steamid[0] == '\0' || itemId[0] == '\0')
     {
-        return false;
+        return MarketListing_Unknown;
     }
 
     char safeSteamId[64], safeItemId[64], query[320];
@@ -42,33 +49,45 @@ bool HasActiveMarketplaceListingForSteamId(const char[] steamid, const char[] it
 
     if (!LockStoreDatabase())
     {
-        return false;
+        return MarketListing_Unknown;
     }
     DBResultSet results = SQL_Query(g_DB, query);
     if (results == null)
     {
         char error[256];
         SQL_GetError(g_DB, error, sizeof(error));
-        LogStoreError("HasActiveMarketplaceListingForSteamId", error);
+        LogStoreError("GetMarketplaceListingState", error);
         UnlockStoreDatabase();
-        return false;
+        return MarketListing_Unknown;
     }
 
     bool found = results.FetchRow();
     delete results;
     UnlockStoreDatabase();
-    return found;
+    return found ? MarketListing_Active : MarketListing_None;
 }
 
-bool HasActiveMarketplaceListing(int client, const char[] itemId)
+// True when the item cannot be used, sold or given away: it is listed, or it was
+// not possible to find out.
+bool IsItemHeldByMarketplace(int client, const char[] itemId, bool notify = true)
 {
     char steamid[32];
-    if (!GetClientSteamIdSafe(client, steamid, sizeof(steamid)))
+    MarketListingState listing = MarketListing_Unknown;
+    if (GetClientSteamIdSafe(client, steamid, sizeof(steamid)))
+    {
+        listing = GetMarketplaceListingState(steamid, itemId);
+    }
+
+    if (listing == MarketListing_None)
     {
         return false;
     }
 
-    return HasActiveMarketplaceListingForSteamId(steamid, itemId);
+    if (notify)
+    {
+        PrintStorePhrase(client, "%T", (listing == MarketListing_Active) ? "Market Item Listed Already" : "Store Transaction Failed", client);
+    }
+    return true;
 }
 
 // Menus that need the listing state of a whole inventory must not run one
@@ -234,12 +253,14 @@ void SyncMarketplaceTransferInMemory(const char[] sellerSteamId, int buyer, int 
     int sellerIndex = (seller > 0) ? FindInventoryIndexByItemId(seller, itemId) : -1;
 
     g_iCredits[buyer] = buyerNewCredits;
+    SetSavedCredits(buyer, buyerNewCredits);
 
     if (seller > 0)
     {
         // The transaction wrote sellerNewCredits, computed from this same
         // in-memory balance under the database lock.
         g_iCredits[seller] = sellerNewCredits;
+        SetSavedCredits(seller, sellerNewCredits);
     }
 
     if (sellerIndex != -1)
@@ -487,6 +508,40 @@ bool GetMarketplaceListingById(int listingId, char[] sellerSteamId, int sellerSt
     return found;
 }
 
+// A sale is added to the balance in the row of a seller who is away, so what he
+// left unsaved goes in first. It has its own transaction, before the purchase.
+bool SettleListingSeller(int listingId)
+{
+    if (g_hPendingSaves == null || g_hPendingSaves.Length == 0)
+    {
+        return true;
+    }
+
+    char query[128], steamid[32];
+    Format(query, sizeof(query), "SELECT seller_steamid FROM store_market_listings WHERE id = %d", listingId);
+    if (!LockStoreDatabase())
+    {
+        return false;
+    }
+    DBResultSet results = SQL_Query(g_DB, query);
+    if (results == null)
+    {
+        char error[256];
+        SQL_GetError(g_DB, error, sizeof(error));
+        LogStoreError("SettleListingSeller", error);
+        UnlockStoreDatabase();
+        return false;
+    }
+    if (results.FetchRow())
+    {
+        results.FetchString(0, steamid, sizeof(steamid));
+    }
+    delete results;
+    UnlockStoreDatabase();
+
+    return steamid[0] == '\0' || IsPlayerRowInUse(steamid) || FlushPendingSave(steamid);
+}
+
 bool ExecuteMarketplacePurchase(int buyer, int listingId)
 {
     if (!IsMarketplaceEnabled() || !IsValidHumanClient(buyer) || !g_bIsLoaded[buyer] || g_DB == null || listingId <= 0)
@@ -502,7 +557,7 @@ bool ExecuteMarketplacePurchase(int buyer, int listingId)
 
     EscapeStringSafe(buyerSteamId, safeBuyerSteamId, sizeof(safeBuyerSteamId));
 
-    if (!BeginLockedStoreTransaction("ExecuteMarketplacePurchase"))
+    if (!SettleListingSeller(listingId) || !BeginLockedStoreTransaction("ExecuteMarketplacePurchase"))
     {
         PrintStorePhrase(buyer, "%T", "Market Buy Failed", buyer);
         return false;
@@ -597,6 +652,13 @@ bool ExecuteMarketplacePurchase(int buyer, int listingId)
         return false;
     }
     delete sellerInvResults;
+
+    if (!DeleteExpiredItemRow("ExecuteMarketplacePurchase", safeBuyerSteamId, safeItemId))
+    {
+        RollbackLockedStoreTransaction("ExecuteMarketplacePurchase");
+        PrintStorePhrase(buyer, "%T", "Market Buy Failed", buyer);
+        return false;
+    }
 
     Format(query, sizeof(query),
         "SELECT COUNT(*) FROM store_inventory WHERE steamid = '%s' AND item_id = '%s'",

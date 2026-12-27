@@ -219,10 +219,14 @@ bool ItemMatchesSearch(StoreItem item, const char[] query)
         return false;
     }
 
+    // Most items leave "category" out and use the one of their type.
+    char category[32];
+    GetItemCategory(item, category, sizeof(category));
+
     return StrContains(item.id, query, false) != -1
         || StrContains(item.name, query, false) != -1
         || StrContains(item.type, query, false) != -1
-        || StrContains(item.category, query, false) != -1
+        || StrContains(category, query, false) != -1
         || StrContains(item.description, query, false) != -1
         || StrContains(item.rarity, query, false) != -1;
 }
@@ -733,7 +737,7 @@ void ShowItemDetailsMenu(int client, const char[] itemId)
             Format(buyInfo, sizeof(buyInfo), "buy_%s", item.id);
             FormatStorePhrase(client, buyLabel, sizeof(buyLabel), "Item Details Buy");
         }
-        menu.AddItem(buyInfo, buyLabel);
+        menu.AddItem(buyInfo, buyLabel, CanItemBeBought(item) ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
     }
     else
     {
@@ -748,7 +752,7 @@ void ShowItemDetailsMenu(int client, const char[] itemId)
             char renewInfo[64], renewLabel[64];
             Format(renewInfo, sizeof(renewInfo), "plans_%s", item.id);
             FormatStorePhrase(client, renewLabel, sizeof(renewLabel), "Item Details Renew");
-            menu.AddItem(renewInfo, renewLabel);
+            menu.AddItem(renewInfo, renewLabel, CanItemBeBought(item) ? ITEMDRAW_DEFAULT : ITEMDRAW_DISABLED);
         }
 
         // Rentals (timed) cannot be sold, gifted or traded, only equipped/renewed.

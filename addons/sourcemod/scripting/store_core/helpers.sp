@@ -55,6 +55,11 @@ void ResetClientData(int client, bool clearInventory)
     g_szSearchQuery[client][0] = '\0';
     g_szLastDetailItem[client][0] = '\0';
     g_bCreditsDirty[client] = false;
+    SetSavedCredits(client, 0);
+    g_bExpiredRowsLeft[client] = false;
+    g_bEquipConflictsLeft[client] = false;
+    g_szLeavingSteamId[client][0] = '\0';
+    g_szLeavingName[client][0] = '\0';
     g_iInventoryVersion[client] = 0;
     g_iMenuInventoryVersion[client] = 0;
     g_iTradeSenderInvVersion[client] = 0;

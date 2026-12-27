@@ -96,7 +96,7 @@ A bet that was already charged is settled once: refunded when a game is cancelle
 4. Replace the examples in `configs/umbrella_store/umbrella_store_items.txt` with your items. Per-module examples live in `config_examples/`; files placed in `items.d/*.txt` are loaded too.
 5. Upload the shipped models and materials, plus any your items reference, to your FastDL. The release includes `umbrella_store_X.Y.Z_fastdl.zip` with every file already `.bz2`-compressed.
 6. Optionally define quests in `configs/umbrella_store/umbrella_store_quests.txt`. Lootboxes live in `configs/umbrella_store/umbrella_store_lootboxes.txt`, which `store_lootbox` creates with a starter credit box on first start; see `config_examples/store_lootbox.txt` for item rewards.
-7. Restart the server, or run `sm_reloadstore` after editing items or quests.
+7. Restart the server, or run `sm_reloadstore` after editing items or quests. If a file has a syntax error, the config loaded before stays in use and the line is written to the error log.
 
 ## Configuration
 
@@ -118,13 +118,15 @@ Each item is a block in `umbrella_store_items.txt` or any `items.d/*.txt` file. 
 }
 ```
 
+The section name (`bocchi` in the example) is the item ID: up to 31 bytes (letters with accents take more than one), without `|`. Two IDs cannot differ only in upper and lower case, and every reference to an ID, like `reward_item`, has to be written exactly like it.
+
 Common keys for every item type:
 
 | Key | Description |
 | --- | --- |
 | `name`, `type`, `category`, `description` | Display data and the module that handles the item |
 | `price`, `sale_price`, `sell_percent_override` | Buy price, fixed sell refund, and sell refund percent. The refund never exceeds the cheapest permanent price |
-| `plans` | Rental plans as `days:price` pairs separated by `;`, `0` days = permanent, e.g. `7:500;30:1500;0:5000`. Takes precedence over `plans` inside `metadata` |
+| `plans` | Rental plans as `days:price` pairs separated by `;`, `0` days = permanent, e.g. `7:500;30:1500;0:5000`. Takes precedence over `plans` inside `metadata`. Entries that are not whole numbers are ignored and logged; with no valid entry, or with an empty value, the item cannot be bought. Up to 6 plans |
 | `team` | `0` any team, `2` T only, `3` CT only |
 | `flag` | SourceMod admin flag required to buy or use the item |
 | `rarity`, `sort_order`, `hidden` | Menu presentation |
@@ -667,7 +669,7 @@ spcomp64 -i <sourcemod>/scripting/include -i include store_core.sp -o ../plugins
 ## Compatibility
 
 - Built for Counter-Strike: Source. The economy, casino, and chat modules use generic SourceMod APIs; the cosmetic modules rely on CS:S entities, temp entities, and projectile classnames.
-- The camera module depends on the server allowing thirdperson.
+- The camera module does not need `sv_allow_thirdperson` or `sv_cheats`. `!mirror` holds the player still: it ends when they move, take damage, are teleported, or a new round starts.
 - On CS:GO, chat colors are limited to the classic MultiColors subset.
 - One server per economy. Each server keeps the balances and inventories of its online players in memory and writes them back, so if several servers point at the same database, a change made on one server for a player who is online on another (for example the marketplace sale of their listing) can be overwritten by that other server. Sharing one economy between servers running at the same time is not supported.
 

@@ -39,7 +39,7 @@ public Plugin myinfo =
     name = "[Umbrella Store] Daily Reward",
     author = "Ayrton09",
     description = "Daily reward module for Umbrella Store",
-    version = "1.7.0"
+    version = "1.8.0"
 };
 
 public void OnPluginStart()
