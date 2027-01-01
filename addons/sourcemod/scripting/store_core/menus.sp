@@ -246,7 +246,7 @@ void ShowSearchResultsMenu(int client, const char[] query)
     {
         g_aItems.GetArray(i, item, sizeof(StoreItem));
 
-        if (item.hidden || !IsItemActiveForNow(item) || !ItemMatchesSearch(item, query))
+        if (item.hidden || !IsItemForClient(client, item) || !IsItemActiveForNow(item) || !ItemMatchesSearch(item, query))
         {
             continue;
         }
@@ -486,7 +486,7 @@ public int MenuHandler_Chat(Menu menu, MenuAction action, int param1, int param2
     return 0;
 }
 
-bool ItemMatchesBrowseFilter(const StoreItem item, const char[] targetType, int targetTeam, const char[] categoryFilter)
+bool ItemMatchesBrowseFilter(int client, const StoreItem item, const char[] targetType, int targetTeam, const char[] categoryFilter)
 {
     if (!StrEqual(item.type, targetType) || (targetTeam != 0 && !StoreItemTeamMatches(item.team, targetTeam)))
     {
@@ -501,17 +501,17 @@ bool ItemMatchesBrowseFilter(const StoreItem item, const char[] targetType, int 
         return false;
     }
 
-    return !item.hidden && IsItemActiveForNow(item);
+    return !item.hidden && IsItemActiveForNow(item) && IsItemForClient(client, item);
 }
 
-int CountAvailableItemsForBrowse(const char[] targetType, int targetTeam, const char[] categoryFilter)
+int CountAvailableItemsForBrowse(int client, const char[] targetType, int targetTeam, const char[] categoryFilter)
 {
     int count = 0;
     StoreItem item;
     for (int i = 0; i < g_aItems.Length; i++)
     {
         g_aItems.GetArray(i, item, sizeof(StoreItem));
-        if (ItemMatchesBrowseFilter(item, targetType, targetTeam, categoryFilter))
+        if (ItemMatchesBrowseFilter(client, item, targetType, targetTeam, categoryFilter))
         {
             count++;
         }
@@ -531,8 +531,8 @@ void ShowAccessoriesMenu(int client)
 {
     Menu menu = new Menu(MenuHandler_Accessories);
     SetMenuTitlePhrase(menu, client, "Accessories Menu Title");
-    AddCountedMenuItem(menu, client, "hats", "Accessories Menu Hats", CountAvailableItemsForBrowse("hat", 0, "hats"));
-    AddCountedMenuItem(menu, client, "glasses", "Accessories Menu Glasses", CountAvailableItemsForBrowse("hat", 0, "glasses"));
+    AddCountedMenuItem(menu, client, "hats", "Accessories Menu Hats", CountAvailableItemsForBrowse(client, "hat", 0, "hats"));
+    AddCountedMenuItem(menu, client, "glasses", "Accessories Menu Glasses", CountAvailableItemsForBrowse(client, "hat", 0, "glasses"));
     menu.ExitBackButton = true;
     menu.Display(client, MENU_TIME_FOREVER);
 }
@@ -591,7 +591,7 @@ void ShowItemsListMenuFiltered(int client, const char[] targetType, int targetTe
     {
         g_aItems.GetArray(i, item, sizeof(StoreItem));
 
-        if (!ItemMatchesBrowseFilter(item, targetType, targetTeam, categoryFilter))
+        if (!ItemMatchesBrowseFilter(client, item, targetType, targetTeam, categoryFilter))
         {
             continue;
         }

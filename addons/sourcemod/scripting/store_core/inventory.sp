@@ -70,7 +70,7 @@ bool GiveItemToClient(int client, const char[] itemId, bool equip = false, bool 
     }
 
     StoreItem item;
-    if (!FindStoreItemById(itemId, item) || PlayerOwnsItem(client, item.id))
+    if (!FindStoreItemById(itemId, item) || PlayerOwnsItem(client, item.id) || !IsItemForClient(client, item))
     {
         return false;
     }

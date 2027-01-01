@@ -10,6 +10,17 @@ void ReloadStoreConfigs(int client, char[] msg, int maxlen)
 {
     bool itemsLoaded = LoadItemsConfig();
     bool questsLoaded = LoadQuestConfig();
+    if (itemsLoaded)
+    {
+        // An item can have a new "steamid", or conflict with another one now.
+        for (int i = 1; i <= MaxClients; i++)
+        {
+            if (g_bIsLoaded[i])
+            {
+                NormalizeEquippedItemConflicts(i);
+            }
+        }
+    }
     Format(msg, maxlen, "%T", (itemsLoaded && questsLoaded) ? "Store Reloaded" : "Store Reload Failed", client, g_aItems.Length);
     ReplaceColorTags(msg, maxlen);
 }

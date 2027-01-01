@@ -8,6 +8,7 @@
 #include <umbrella_store_module_utils>
 
 #define MAX_CLIENT_HATS 8
+#define OBS_MODE_IN_EYE 4
 
 ConVar gCvarEnabled;
 ConVar gCvarHideOwn;
@@ -36,7 +37,7 @@ public Plugin myinfo =
     name = "[Umbrella Store] Hats",
     author = "Ayrton09",
     description = "Attached hat model item module for Umbrella Store",
-    version = "1.8.0",
+    version = "1.9.0",
     url = ""
 };
 
@@ -46,7 +47,7 @@ public void OnPluginStart()
 
     gCvarEnabled = CreateConVar("umbrella_store_hats_enabled", "1", "Enable Umbrella Store hats.", FCVAR_NONE, true, 0.0, true, 1.0);
     gCvarEnabled.AddChangeHook(Cvar_EnabledChanged);
-    gCvarHideOwn = CreateConVar("umbrella_store_hats_hide_own", "1", "Hide a player's own hat in first person.", FCVAR_NONE, true, 0.0, true, 1.0);
+    gCvarHideOwn = CreateConVar("umbrella_store_hats_hide_own", "1", "Hide a hat in the first person view of its owner and of who spectates them.", FCVAR_NONE, true, 0.0, true, 1.0);
     gCvarModelOverride = CreateConVar("umbrella_store_hats_model_override", "1", "When a player wearing a hat uses a stock model without a hat attachment (ct_gsg9, ct_sas), switch it to the team's default model below. 0 = no hat on those models. Store skins are never replaced.", FCVAR_NONE, true, 0.0, true, 1.0);
     gCvarDefaultT = CreateConVar("umbrella_store_hats_default_t", "models/player/t_leet.mdl", "Terrorist model used by umbrella_store_hats_model_override.");
     gCvarDefaultCT = CreateConVar("umbrella_store_hats_default_ct", "models/player/ct_urban.mdl", "Counter-Terrorist model used by umbrella_store_hats_model_override.");
@@ -469,12 +470,29 @@ public Action Hook_HatTransmit(int entity, int client)
     }
 
     int owner = GetEntPropEnt(entity, Prop_Send, "m_hOwnerEntity");
-    if (client == owner && !IsClientViewingOwnModel(client))
+    if (client == owner)
+    {
+        return IsClientViewingOwnModel(client) ? Plugin_Continue : Plugin_Handled;
+    }
+
+    // Someone who watches the owner in first person has the hat in front of the camera too.
+    if (IsClientViewingThroughEyes(client, owner))
     {
         return Plugin_Handled;
     }
 
     return Plugin_Continue;
+}
+
+bool IsClientViewingThroughEyes(int client, int target)
+{
+    if (client < 1 || client > MaxClients || !IsClientInGame(client) || target < 1 || target > MaxClients)
+    {
+        return false;
+    }
+
+    return GetEntProp(client, Prop_Send, "m_iObserverMode") == OBS_MODE_IN_EYE
+        && GetEntPropEnt(client, Prop_Send, "m_hObserverTarget") == target;
 }
 
 bool IsClientViewingOwnModel(int client)

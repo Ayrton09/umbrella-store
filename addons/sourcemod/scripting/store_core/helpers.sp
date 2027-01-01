@@ -106,6 +106,81 @@ void ResetClientData(int client, bool clearInventory)
     }
 }
 
+// Account ID of a SteamID written as STEAM_0:1:123, [U:1:247] or 76561197960265975.
+// Returns 0 when it is not a SteamID.
+int ParseSteamAccountId(const char[] steamid)
+{
+    int account;
+    if (StrContains(steamid, "STEAM_", false) == 0)
+    {
+        // STEAM_X:Y:Z
+        if (strlen(steamid) < 11 || steamid[7] != ':' || (steamid[8] != '0' && steamid[8] != '1') || steamid[9] != ':')
+        {
+            return 0;
+        }
+
+        int length = StringToIntEx(steamid[10], account);
+        if (length == 0 || steamid[10 + length] != '\0' || account < 0)
+        {
+            return 0;
+        }
+        return account * 2 + (steamid[8] - '0');
+    }
+
+    int start = (steamid[0] == '[') ? 1 : 0;
+    if (StrContains(steamid[start], "U:1:", false) == 0)
+    {
+        int length = StringToIntEx(steamid[start + 4], account);
+        if (length == 0 || !StrEqual(steamid[start + 4 + length], start ? "]" : ""))
+        {
+            return 0;
+        }
+        return account;
+    }
+
+    int id64[2];
+    if (strlen(steamid) == 17 && StringToInt64(steamid, id64) == 17 && id64[1] == 0x01100001)
+    {
+        return id64[0];
+    }
+    return 0;
+}
+
+// An item with "steamid" is only for those players, admins included.
+bool IsItemForClient(int client, const StoreItem item)
+{
+    if (!item.owners_only)
+    {
+        return true;
+    }
+
+    char steamid[32];
+    if (!GetClientSteamIdSafe(client, steamid, sizeof(steamid)))
+    {
+        return false;
+    }
+
+    int account = ParseSteamAccountId(steamid);
+    if (account == 0)
+    {
+        return false;
+    }
+
+    for (int i = 0; i < MAX_ITEM_OWNERS; i++)
+    {
+        if (item.owners[i] == account)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool HasItemAccess(int client, const StoreItem item)
+{
+    return IsItemForClient(client, item) && HasAccess(client, item.flag);
+}
+
 bool HasAccess(int client, const char[] flagString)
 {
     if (flagString[0] == '\0')

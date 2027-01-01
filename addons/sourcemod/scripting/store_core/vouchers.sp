@@ -274,6 +274,13 @@ bool RedeemVoucherCode(int client, const char[] rawCode)
             PrintStorePhrase(client, "%T", "Already Owns Item", client);
             return false;
         }
+
+        if (!IsItemForClient(client, item))
+        {
+            RollbackLockedStoreTransaction("RedeemVoucher");
+            PrintStorePhrase(client, "%T", "No Access Item", client);
+            return false;
+        }
     }
 
     if (credits > 0)

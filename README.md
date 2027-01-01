@@ -129,6 +129,7 @@ Common keys for every item type:
 | `plans` | Rental plans as `days:price` pairs separated by `;`, `0` days = permanent, e.g. `7:500;30:1500;0:5000`. Takes precedence over `plans` inside `metadata`. Entries that are not whole numbers are ignored and logged; with no valid entry, or with an empty value, the item cannot be bought. Up to 6 plans |
 | `team` | `0` any team, `2` T only, `3` CT only |
 | `flag` | SourceMod admin flag required to buy or use the item |
+| `steamid` | Only these players see, get, and use the item, admins included. Up to 16 SteamIDs separated by `;`, as `STEAM_0:1:123`, `[U:1:247]`, or SteamID64. A SteamID with a mistake is ignored and logged, and with no valid one the item is for nobody |
 | `rarity`, `sort_order`, `hidden` | Menu presentation |
 | `starts_at`, `ends_at` | Unix timestamps for limited-time items |
 | `requires_item`, `bundle_id` | Prerequisites and bundles |
@@ -450,7 +451,7 @@ Every plugin generates its own file in `cfg/sourcemod/`. Click a module to expan
 | ConVar | Default | Description |
 | --- | --- | --- |
 | `umbrella_store_hats_enabled` | `1` | Enable Umbrella Store hats. |
-| `umbrella_store_hats_hide_own` | `1` | Hide a player's own hat in first person. |
+| `umbrella_store_hats_hide_own` | `1` | Hide a hat in the first person view of its owner and of who spectates them. |
 | `umbrella_store_hats_model_override` | `1` | When a player wearing a hat uses a stock model without a hat attachment (ct_gsg9, ct_sas), switch it to the team's default model below. 0 = no hat on those models. Store skins are never replaced. |
 | `umbrella_store_hats_default_t` | `models/player/t_leet.mdl` | Terrorist model used by umbrella_store_hats_model_override. |
 | `umbrella_store_hats_default_ct` | `models/player/ct_urban.mdl` | Counter-Terrorist model used by umbrella_store_hats_model_override. |

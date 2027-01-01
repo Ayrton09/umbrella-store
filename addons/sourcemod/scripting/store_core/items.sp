@@ -634,6 +634,7 @@ void LoadItemsFromConfig(KeyValues kv, const char[] path, int &loadedSkins, int 
         item.requires_item[0] = '\0';
         item.bundle_id[0] = '\0';
         item.flag[0] = '\0';
+        item.owners_only = false;
         item.price = 0;
         item.sale_price = -1;
         item.team = 0;
@@ -672,6 +673,7 @@ void LoadItemsFromConfig(KeyValues kv, const char[] path, int &loadedSkins, int 
         kv.GetString("requires_item", item.requires_item, sizeof(item.requires_item), "");
         kv.GetString("bundle_id", item.bundle_id, sizeof(item.bundle_id), "");
         kv.GetString("flag", item.flag, sizeof(item.flag), "");
+        ReadItemOwners(kv, item);
         item.price = kv.GetNum("price", 0);
         item.sale_price = kv.GetNum("sale_price", -1);
         item.team = kv.GetNum("team", 0);
@@ -763,6 +765,54 @@ void LoadItemsFromConfig(KeyValues kv, const char[] path, int &loadedSkins, int 
         }
     }
     while (kv.GotoNextKey());
+}
+
+// "steamid": one or more SteamIDs separated by ; , or spaces. With no valid one
+// the item is for nobody, never for everybody.
+void ReadItemOwners(KeyValues kv, StoreItem item)
+{
+    for (int i = 0; i < MAX_ITEM_OWNERS; i++)
+    {
+        item.owners[i] = 0;
+    }
+
+    char list[1024], part[64];
+    kv.GetString("steamid", list, sizeof(list), "");
+    TrimString(list);
+    item.owners_only = list[0] != '\0';
+    if (!item.owners_only)
+    {
+        return;
+    }
+
+    ReplaceString(list, sizeof(list), ",", " ");
+    ReplaceString(list, sizeof(list), ";", " ");
+
+    int count = 0, pos = 0, next;
+    do
+    {
+        next = BreakString(list[pos], part, sizeof(part));
+        pos += next;
+        if (part[0] == '\0')
+        {
+            continue;
+        }
+
+        int account = ParseSteamAccountId(part);
+        if (account == 0)
+        {
+            LogError("%s Item '%s' has an invalid SteamID '%s'. It was ignored.", STORE_LOG_PREFIX, item.id, part);
+        }
+        else if (count >= MAX_ITEM_OWNERS)
+        {
+            LogError("%s Item '%s' has more than %d SteamIDs. '%s' was ignored.", STORE_LOG_PREFIX, item.id, MAX_ITEM_OWNERS, part);
+        }
+        else
+        {
+            item.owners[count++] = account;
+        }
+    }
+    while (next != -1);
 }
 
 void PrecacheSkin(StoreItem item)

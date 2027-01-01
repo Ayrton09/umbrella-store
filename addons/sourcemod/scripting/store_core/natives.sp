@@ -474,7 +474,7 @@ public any Native_US_CanUseItem(Handle plugin, int numParams)
         return false;
     }
 
-    if (!HasAccess(client, item.flag))
+    if (!HasItemAccess(client, item))
     {
         SetReason(reason, sizeof(reason), "no_access");
         SetNativeString(3, reason, GetNativeCell(4), true);

@@ -4,6 +4,7 @@
     //
     // "team"                   2 = terrorists, 3 = counter-terrorists, 0 or missing = both
     // "flag"                   Admin flag needed to buy and use it, for example "o"
+    // "steamid"                Only this player can see, get and use it (up to 16, separated by ;)
     // "category"               Menu group. Only hats need it: "glasses" moves one to Glasses
     // "description"            Text the store search also looks in
     // "rarity"                 Rarity label, "common" by default
@@ -37,6 +38,16 @@
         "value" "{gold}[VIP]{default}"
         "price" "5000"
         "flag"  "o"
+    }
+
+    // Only for one player. Nobody else sees it in the shop, admins included
+    "tag_personal"
+    {
+        "name"    "Personal Tag"
+        "type"    "tag"
+        "value"   "{pink}[MINE]{default}"
+        "price"   "0"
+        "steamid" "STEAM_0:1:12345678"
     }
 
     // The player must own tag_vip first

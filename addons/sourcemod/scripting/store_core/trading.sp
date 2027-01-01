@@ -67,7 +67,7 @@ bool CanTransferItemToTarget(int sender, int target, const char[] itemId, bool n
         return false;
     }
 
-    if (!HasAccess(target, item.flag))
+    if (!HasItemAccess(target, item))
     {
         if (notify)
         {
@@ -592,7 +592,7 @@ void ShowTradeTargetItemsMenu(int client, const char[] senderItemId, int targetU
             continue;
         }
 
-        if (PlayerOwnsItem(client, targetItem.id) || !HasAccess(client, targetItem.flag))
+        if (PlayerOwnsItem(client, targetItem.id) || !HasItemAccess(client, targetItem))
         {
             continue;
         }

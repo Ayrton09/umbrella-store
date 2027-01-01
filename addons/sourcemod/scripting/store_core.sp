@@ -40,6 +40,8 @@
 // =========================================================================
 // ESTRUCTURAS Y LISTAS
 // =========================================================================
+#define MAX_ITEM_OWNERS 16
+
 enum struct StoreItem
 {
     char id[32];
@@ -63,6 +65,9 @@ enum struct StoreItem
     int sell_percent_override;
     int hidden;
     char flag[16];
+    // Account IDs of "steamid": the only players who can see, get and use the item.
+    bool owners_only;
+    int owners[MAX_ITEM_OWNERS];
 }
 
 enum struct StoreMenuSection
@@ -401,7 +406,7 @@ public Plugin myinfo =
     name = "[Umbrella Store] Core",
     author = "Ayrton09",
     description = "Core store module for Umbrella Store",
-    version = "1.8.0",
+    version = "1.9.0",
     url = ""
 };
 

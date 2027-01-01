@@ -36,7 +36,7 @@ public Plugin myinfo =
     name = "[Umbrella Store] Casino - Dice",
     author = "Ayrton09",
     description = "Dados (bajo/siete/alto) contra la casa para Umbrella Store",
-    version = "1.8.0",
+    version = "1.9.0",
     url = ""
 };
 

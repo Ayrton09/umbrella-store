@@ -62,7 +62,7 @@ bool CanPlayerUseItem(int client, StoreItem item, bool notify = false)
         return false;
     }
 
-    if (!HasAccess(client, item.flag))
+    if (!HasItemAccess(client, item))
     {
         if (notify)
         {
@@ -151,7 +151,7 @@ bool CanPurchaseItemEx(int client, const char[] itemId, char[] reason, int maxle
         return false;
     }
 
-    if (!HasAccess(client, item.flag))
+    if (!HasItemAccess(client, item))
     {
         SetReason(reason, maxlen, "no_access");
         return false;

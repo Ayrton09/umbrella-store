@@ -401,6 +401,15 @@ bool SetItemEquipped(int client, const char[] itemId, bool equipNow, bool notify
 
     if (equipNow)
     {
+        if (!IsItemForClient(client, targetItem))
+        {
+            if (notify)
+            {
+                PrintStorePhrase(client, "%T", "No Access Item", client);
+            }
+            return false;
+        }
+
         if (!force && !CanPlayerUseItem(client, targetItem, notify))
         {
             return false;
@@ -592,6 +601,13 @@ void NormalizeEquippedItemConflicts(int client)
         g_hInventory[client].GetArray(i, keeperInv, sizeof(InventoryItem));
         if (!keeperInv.is_equipped || unequipped.FindString(keeperInv.item_id) != -1 || !FindStoreItemById(keeperInv.item_id, keeperItem))
         {
+            continue;
+        }
+
+        // Now it is only for other players.
+        if (!IsItemForClient(client, keeperItem))
+        {
+            unequipped.PushString(keeperInv.item_id);
             continue;
         }
 

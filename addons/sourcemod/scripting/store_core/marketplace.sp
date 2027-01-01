@@ -619,7 +619,7 @@ bool ExecuteMarketplacePurchase(int buyer, int listingId)
         return false;
     }
 
-    if (!HasAccess(buyer, listedItem.flag))
+    if (!HasItemAccess(buyer, listedItem))
     {
         RollbackLockedStoreTransaction("ExecuteMarketplacePurchase");
         PrintStorePhrase(buyer, "%T", "No Access Item", buyer);
