@@ -767,8 +767,8 @@ void LoadItemsFromConfig(KeyValues kv, const char[] path, int &loadedSkins, int 
     while (kv.GotoNextKey());
 }
 
-// "steamid": one or more SteamIDs separated by ; , or spaces. With no valid one
-// the item is for nobody, never for everybody.
+// "steamid": one or more SteamIDs separated by ; , or spaces. With no valid one,
+// or with an empty value, the item is for nobody, never for everybody.
 void ReadItemOwners(KeyValues kv, StoreItem item)
 {
     for (int i = 0; i < MAX_ITEM_OWNERS; i++)
@@ -777,11 +777,17 @@ void ReadItemOwners(KeyValues kv, StoreItem item)
     }
 
     char list[1024], part[64];
-    kv.GetString("steamid", list, sizeof(list), "");
-    TrimString(list);
-    item.owners_only = list[0] != '\0';
+    kv.GetString("steamid", list, sizeof(list), "\x01");
+    item.owners_only = !StrEqual(list, "\x01");
     if (!item.owners_only)
     {
+        return;
+    }
+
+    // A cut SteamID could be the one of somebody else.
+    if (strlen(list) >= sizeof(list) - 1)
+    {
+        LogError("%s The \"steamid\" of item '%s' is too long. Nobody can get it.", STORE_LOG_PREFIX, item.id);
         return;
     }
 
@@ -813,6 +819,11 @@ void ReadItemOwners(KeyValues kv, StoreItem item)
         }
     }
     while (next != -1);
+
+    if (count == 0)
+    {
+        LogError("%s The \"steamid\" of item '%s' has no valid SteamID. Nobody can get it.", STORE_LOG_PREFIX, item.id);
+    }
 }
 
 void PrecacheSkin(StoreItem item)

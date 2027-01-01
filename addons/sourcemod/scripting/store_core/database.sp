@@ -1127,6 +1127,11 @@ public void OnInventoryLoaded(Database db, DBResultSet results, const char[] err
     }
 
     ForwardClientLoaded(client);
+
+    if (IsClientInGame(client))
+    {
+        RetryPendingQuestRewards(client);
+    }
 }
 
 bool SavePlayer(int client)

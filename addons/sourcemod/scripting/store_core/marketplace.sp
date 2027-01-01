@@ -1046,35 +1046,85 @@ public int MenuHandler_MarketSell(Menu menu, MenuAction action, int param1, int 
     return 0;
 }
 
+#define MARKET_BROWSE_LIMIT 100
+
+// Leaves the items that are only for other players out of the query. Those that
+// do not fit are skipped one by one when the results are read.
+void BuildHiddenItemsFilter(int client, char[] filter, int maxlen)
+{
+    filter[0] = '\0';
+
+    StoreItem item;
+    char safeItemId[64], part[80];
+    int length = 0;
+    for (int i = 0; i < g_aItems.Length; i++)
+    {
+        g_aItems.GetArray(i, item, sizeof(StoreItem));
+        if (!item.owners_only || IsItemForClient(client, item) || !EscapeStringSafe(item.id, safeItemId, sizeof(safeItemId)))
+        {
+            continue;
+        }
+
+        Format(part, sizeof(part), "%s'%s'", length == 0 ? " AND l.item_id NOT IN (" : ",", safeItemId);
+        if (length + strlen(part) + 2 > maxlen)
+        {
+            break;
+        }
+        length += strcopy(filter[length], maxlen - length, part);
+    }
+
+    if (length > 0)
+    {
+        strcopy(filter[length], maxlen - length, ")");
+    }
+}
+
 void ShowMarketplaceBrowseMenu(int client)
 {
     Menu menu = new Menu(MenuHandler_MarketBrowse);
     SetMenuTitlePhrase(menu, client, "Market Browse Menu Title");
 
-    char query[512];
-    Format(query, sizeof(query),
-        "SELECT l.id, l.item_id, p.name, l.seller_steamid, l.price FROM store_market_listings l "
-        ... "LEFT JOIN store_players p ON l.seller_steamid = p.steamid "
-        ... "WHERE l.sold_at = 0 AND l.cancelled_at = 0 AND l.expires_at > %d ORDER BY l.created_at DESC LIMIT 100",
-        GetTime());
-
+    // Listings this player cannot see do not count for the limit, so it reads
+    // in batches, newest first, until the menu is full or there are no more.
+    static char hidden[3072], query[3840];
+    char after[128];
+    BuildHiddenItemsFilter(client, hidden, sizeof(hidden));
+    int now = GetTime();
+    int added = 0;
+    int rows = MARKET_BROWSE_LIMIT;
     bool locked = LockStoreDatabase();
-    DBResultSet results = locked ? SQL_Query(g_DB, query) : null;
-    bool added = false;
-    if (results != null)
+    while (locked && rows == MARKET_BROWSE_LIMIT && added < MARKET_BROWSE_LIMIT)
     {
+        Format(query, sizeof(query),
+            "SELECT l.id, l.item_id, p.name, l.seller_steamid, l.price, l.created_at FROM store_market_listings l "
+            ... "LEFT JOIN store_players p ON l.seller_steamid = p.steamid "
+            ... "WHERE l.sold_at = 0 AND l.cancelled_at = 0 AND l.expires_at > %d%s%s ORDER BY l.created_at DESC, l.id DESC LIMIT %d",
+            now, hidden, after, MARKET_BROWSE_LIMIT);
+
+        DBResultSet results = SQL_Query(g_DB, query);
+        if (results == null)
+        {
+            char error[256];
+            SQL_GetError(g_DB, error, sizeof(error));
+            LogStoreError("ShowMarketplaceBrowseMenu", error);
+            break;
+        }
+
         StoreItem item;
         char itemId[32], sellerName[64], sellerSteamId[32], display[192], info[16], priceText[32];
-        int listingId = 0;
-        while (results.FetchRow())
+        int listingId = 0, createdAt = 0;
+        rows = 0;
+        while (added < MARKET_BROWSE_LIMIT && results.FetchRow())
         {
+            rows++;
             listingId = results.FetchInt(0);
+            createdAt = results.FetchInt(5);
             results.FetchString(1, itemId, sizeof(itemId));
             results.FetchString(2, sellerName, sizeof(sellerName));
             results.FetchString(3, sellerSteamId, sizeof(sellerSteamId));
             int price = results.FetchInt(4);
 
-            if (!FindStoreItemById(itemId, item))
+            if (!FindStoreItemById(itemId, item) || !IsItemForClient(client, item))
             {
                 continue;
             }
@@ -1088,15 +1138,11 @@ void ShowMarketplaceBrowseMenu(int client)
             Format(display, sizeof(display), "%T", "Market Listing Entry", client, item.name, sellerName, priceText);
             IntToString(listingId, info, sizeof(info));
             menu.AddItem(info, display);
-            added = true;
+            added++;
         }
         delete results;
-    }
-    else if (locked)
-    {
-        char error[256];
-        SQL_GetError(g_DB, error, sizeof(error));
-        LogStoreError("ShowMarketplaceBrowseMenu", error);
+
+        Format(after, sizeof(after), " AND (l.created_at < %d OR (l.created_at = %d AND l.id < %d))", createdAt, createdAt, listingId);
     }
 
     if (locked)
@@ -1104,7 +1150,7 @@ void ShowMarketplaceBrowseMenu(int client)
         UnlockStoreDatabase();
     }
 
-    if (!added)
+    if (added == 0)
     {
         AddMenuItemPhrase(menu, "empty", client, "Market Browse Empty", ITEMDRAW_DISABLED);
     }
@@ -1225,7 +1271,7 @@ void ShowMarketplaceListingDetails(int client, int listingId, bool ownListing)
     }
 
     StoreItem item;
-    if (!FindStoreItemById(itemId, item))
+    if (!FindStoreItemById(itemId, item) || (!ownListing && !IsItemForClient(client, item)))
     {
         ShowMarketMenu(client);
         return;

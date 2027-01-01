@@ -2620,6 +2620,16 @@
         "fr" "Recompense : %s"
         "de" "Belohnung: %s"
     }
+    "Quest Reward Restricted"
+    {
+        "es" "ítem exclusivo de otro jugador"
+        "en" "item only for another player"
+        "ru" "предмет только для другого игрока"
+        "chi" "仅限其他玩家的物品"
+        "pt" "item exclusivo de outro jogador"
+        "fr" "objet réservé à un autre joueur"
+        "de" "Gegenstand nur für einen anderen Spieler"
+    }
     "Quest Details Repeatable Unlimited"
     {
         "es" "Repetible: si (completada %d veces)"
@@ -2692,13 +2702,13 @@
     }
     "Quest Details State Ready"
     {
-        "es" "Estado: lista para recompensa"
-        "en" "State: reward granted"
-        "ru" "Состояние: награда выдана"
-        "chi" "状态: 已发放奖励"
-        "pt" "Estado: recompensa entregue"
-        "fr" "Etat : recompense accordee"
-        "de" "Status: Belohnung gewahrt"
+        "es" "Estado: completada, recompensa pendiente"
+        "en" "State: completed, reward pending"
+        "ru" "Состояние: выполнено, награда ожидает"
+        "chi" "状态: 已完成，奖励待发放"
+        "pt" "Estado: concluída, recompensa pendente"
+        "fr" "État : terminée, récompense en attente"
+        "de" "Status: abgeschlossen, Belohnung ausstehend"
     }
     "Quest Details State Maxed"
     {

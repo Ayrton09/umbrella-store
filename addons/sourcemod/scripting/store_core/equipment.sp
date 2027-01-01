@@ -311,6 +311,9 @@ void ApplyPlayerSkin(int client)
 
         return;
     }
+
+    // None is equipped now: take off the one he was wearing.
+    ResetPlayerModelToDefault(client);
 }
 
 bool CanUseEquipAction(int client)
@@ -635,6 +638,11 @@ void NormalizeEquippedItemConflicts(int client)
         ApplyUnequippedItems(client, unequipped);
         MarkInventoryChanged(client);
         ForwardUnequippedItems(client, unequipped);
+
+        if (g_bStoreSkinApplied[client])
+        {
+            ApplyPlayerSkin(client);
+        }
     }
     delete unequipped;
 }

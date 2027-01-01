@@ -415,7 +415,14 @@ void FormatQuestRewardText(int client, const StoreQuestDefinition definition, ch
         StoreItem rewardItem;
         if (FindStoreItemById(definition.reward_item, rewardItem))
         {
-            strcopy(itemText, sizeof(itemText), rewardItem.name);
+            if (IsItemForClient(client, rewardItem))
+            {
+                strcopy(itemText, sizeof(itemText), rewardItem.name);
+            }
+            else
+            {
+                Format(itemText, sizeof(itemText), "%T", "Quest Reward Restricted", client);
+            }
         }
         else
         {
@@ -698,6 +705,75 @@ bool BuildQuestProgressStateQuery(int client, const char[] questId, int progress
     return true;
 }
 
+// Finished in time, but the reward had to wait: it is still paid after the quest
+// ends, so the end date does not lock it.
+bool IsQuestRewardPending(const StoreQuestDefinition definition, int progress, int completedAt, int rewardedAt)
+{
+    return completedAt > 0 && rewardedAt <= 0 && progress >= definition.goal && IsQuestWithinWindow(definition, completedAt);
+}
+
+// Rewards that had to wait: the item was not in the catalog, it was only for
+// other players, or the credits did not fit. Tried again when the player joins
+// and after sm_reloadstore, without waiting for more progress.
+void RetryPendingQuestRewards(int client)
+{
+    if (g_DB == null || g_bDbDown || !g_bIsLoaded[client] || !IsValidHumanClient(client))
+    {
+        return;
+    }
+
+    char steamid[32], safeSteamId[64], query[256];
+    if (!GetClientSteamIdSafe(client, steamid, sizeof(steamid)))
+    {
+        return;
+    }
+
+    EscapeStringSafe(steamid, safeSteamId, sizeof(safeSteamId));
+    Format(query, sizeof(query),
+        "SELECT quest_id FROM store_player_quests WHERE steamid = '%s' AND completed_at > 0 AND rewarded_at = 0", safeSteamId);
+    g_DB.Query(OnPendingQuestRewards, query, GetClientUserId(client));
+}
+
+public void OnPendingQuestRewards(Database db, DBResultSet results, const char[] error, any userid)
+{
+    int client = GetClientOfUserId(userid);
+    if (results == null)
+    {
+        LogStoreError("RetryPendingQuestRewards", error);
+        return;
+    }
+
+    char questId[64];
+    while (client > 0 && !g_bDbDown && results.FetchRow())
+    {
+        results.FetchString(0, questId, sizeof(questId));
+        RetryQuestReward(client, questId);
+    }
+}
+
+void RetryQuestReward(int client, const char[] questId)
+{
+    StoreQuestDefinition definition;
+    if (!IsValidHumanClient(client) || !g_bIsLoaded[client] || !FindQuestDefinition(questId, definition))
+    {
+        return;
+    }
+
+    StoreItem item;
+    if (definition.reward_item[0] != '\0' && (!FindStoreItemById(definition.reward_item, item) || !IsItemForClient(client, item)))
+    {
+        return;
+    }
+
+    // Another event may have paid it since the query.
+    int progress = 0, completedAt = 0, rewardedAt = 0;
+    if (GetQuestProgressState(client, questId, progress, completedAt, rewardedAt)
+        && IsQuestRewardPending(definition, progress, completedAt, rewardedAt))
+    {
+        UpdateQuestProgressInternal(client, questId, progress, true);
+    }
+}
+
 bool UpdateQuestProgressInternal(int client, const char[] questId, int value, bool setMax = false)
 {
     if (!IsValidHumanClient(client) || !g_bIsLoaded[client] || value <= 0)
@@ -729,6 +805,10 @@ bool UpdateQuestProgressInternal(int client, const char[] questId, int value, bo
     bool lockedByRequirement = false;
     bool maxedOut = false;
     GetQuestAvailabilityState(client, definition, rewardedAt, completionCount, lockedByWindow, lockedByRequirement, maxedOut);
+    if (lockedByWindow && IsQuestRewardPending(definition, currentProgress, completedAt, rewardedAt))
+    {
+        lockedByWindow = false;
+    }
     if (lockedByWindow || lockedByRequirement || maxedOut)
     {
         return false;
@@ -766,6 +846,18 @@ bool UpdateQuestProgressInternal(int client, const char[] questId, int value, bo
         if (currentProgress < definition.goal)
         {
             LogError("%s Quest '%s' reward for client %N deferred: item '%s' does not exist.", STORE_LOG_PREFIX, questId, client, definition.reward_item);
+        }
+        shouldReward = false;
+    }
+
+    // The item is only for other players: the reward waits too, in case he is
+    // added to its "steamid" later.
+    if (shouldReward && givesItem && !IsItemForClient(client, rewardItem))
+    {
+        if (currentProgress < definition.goal)
+        {
+            LogMessage("%s Quest '%s' reward for client %N deferred: item '%s' is only for other players.", STORE_LOG_PREFIX, questId, client, rewardItem.id);
+            PrintStorePhrase(client, "%T", "No Access Item", client);
         }
         shouldReward = false;
     }
@@ -1051,6 +1143,10 @@ void ShowQuestListMenu(int client, const char[] categoryFilter)
         bool lockedByRequirement = false;
         bool maxedOut = false;
         GetQuestAvailabilityStateFromSnapshot(definition, rewardedAt, completionCount, questRows, questIndex, lockedByWindow, lockedByRequirement, maxedOut);
+        if (IsQuestRewardPending(definition, progress, completedAt, rewardedAt))
+        {
+            lockedByWindow = false;
+        }
 
         if (rewardedAt > 0)
         {
@@ -1219,6 +1315,10 @@ void ShowQuestDetailsMenu(int client, const char[] questId)
     bool lockedByRequirement = false;
     bool maxedOut = false;
     GetQuestAvailabilityStateFromSnapshot(definition, rewardedAt, completionCount, questRows, questIndex, lockedByWindow, lockedByRequirement, maxedOut);
+    if (IsQuestRewardPending(definition, progress, completedAt, rewardedAt))
+    {
+        lockedByWindow = false;
+    }
 
     if (rewardedAt > 0 && !definition.repeatable)
     {

@@ -106,21 +106,47 @@ void ResetClientData(int client, bool clearInventory)
     }
 }
 
+// Reads a whole number of up to 32 bits, digits only. Above 2147483647 the
+// result is negative, like GetSteamAccountID.
+bool ParseUnsigned32(const char[] text, int &value)
+{
+    int length = strlen(text);
+    if (length == 0 || length > 10)
+    {
+        return false;
+    }
+
+    for (int i = 0; i < length; i++)
+    {
+        if (!IsCharNumeric(text[i]))
+        {
+            return false;
+        }
+    }
+
+    int parts[2];
+    StringToInt64(text, parts);
+    value = parts[0];
+    return parts[1] == 0;
+}
+
 // Account ID of a SteamID written as STEAM_0:1:123, [U:1:247] or 76561197960265975.
 // Returns 0 when it is not a SteamID.
 int ParseSteamAccountId(const char[] steamid)
 {
     int account;
+    int length = strlen(steamid);
+
+    // STEAM_X:Y:Z. X is 0 or 1, the same account in both.
     if (StrContains(steamid, "STEAM_", false) == 0)
     {
-        // STEAM_X:Y:Z
-        if (strlen(steamid) < 11 || steamid[7] != ':' || (steamid[8] != '0' && steamid[8] != '1') || steamid[9] != ':')
+        if (length < 11 || (steamid[6] != '0' && steamid[6] != '1') || steamid[7] != ':'
+            || (steamid[8] != '0' && steamid[8] != '1') || steamid[9] != ':')
         {
             return 0;
         }
 
-        int length = StringToIntEx(steamid[10], account);
-        if (length == 0 || steamid[10 + length] != '\0' || account < 0)
+        if (!ParseUnsigned32(steamid[10], account) || account < 0)
         {
             return 0;
         }
@@ -130,20 +156,33 @@ int ParseSteamAccountId(const char[] steamid)
     int start = (steamid[0] == '[') ? 1 : 0;
     if (StrContains(steamid[start], "U:1:", false) == 0)
     {
-        int length = StringToIntEx(steamid[start + 4], account);
-        if (length == 0 || !StrEqual(steamid[start + 4 + length], start ? "]" : ""))
+        char number[16];
+        int digits = length - start * 2 - 4;
+        if (digits < 1 || digits > 10 || (start == 1 && steamid[length - 1] != ']'))
         {
             return 0;
         }
-        return account;
+
+        strcopy(number, digits + 1, steamid[start + 4]);
+        return ParseUnsigned32(number, account) ? account : 0;
+    }
+
+    if (length != 17)
+    {
+        return 0;
+    }
+
+    for (int i = 0; i < length; i++)
+    {
+        if (!IsCharNumeric(steamid[i]))
+        {
+            return 0;
+        }
     }
 
     int id64[2];
-    if (strlen(steamid) == 17 && StringToInt64(steamid, id64) == 17 && id64[1] == 0x01100001)
-    {
-        return id64[0];
-    }
-    return 0;
+    StringToInt64(steamid, id64);
+    return (id64[1] == 0x01100001) ? id64[0] : 0;
 }
 
 // An item with "steamid" is only for those players, admins included.

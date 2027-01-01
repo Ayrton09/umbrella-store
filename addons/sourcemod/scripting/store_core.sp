@@ -654,6 +654,8 @@ public void OnClientPutInServer(int client)
     {
         NormalizeEquippedItemConflicts(client);
     }
+
+    RetryPendingQuestRewards(client);
 }
 
 // =========================================================================

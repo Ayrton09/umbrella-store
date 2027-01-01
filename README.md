@@ -73,7 +73,7 @@ A bet that was already charged is settled once: refunded when a game is cancelle
 
 ## Requirements
 
-- **SourceMod 1.12 or newer.** The shipped plugins are built with SourceMod 1.12.0.7265.
+- **SourceMod 1.12 or newer.** The shipped plugins are built with SourceMod 1.12.0.7273.
 - SDKTools, SDKHooks, and ClientPrefs (included with SourceMod).
 - A MySQL or SQLite database entry in `databases.cfg`.
 - Optional: the `adminmenu` plugin adds a Store Admin category to `!admin`, and the `cstrike` extension is used for skin model resets on CS:S. The core loads without either.
@@ -129,7 +129,7 @@ Common keys for every item type:
 | `plans` | Rental plans as `days:price` pairs separated by `;`, `0` days = permanent, e.g. `7:500;30:1500;0:5000`. Takes precedence over `plans` inside `metadata`. Entries that are not whole numbers are ignored and logged; with no valid entry, or with an empty value, the item cannot be bought. Up to 6 plans |
 | `team` | `0` any team, `2` T only, `3` CT only |
 | `flag` | SourceMod admin flag required to buy or use the item |
-| `steamid` | Only these players see, get, and use the item, admins included. Up to 16 SteamIDs separated by `;`, as `STEAM_0:1:123`, `[U:1:247]`, or SteamID64. A SteamID with a mistake is ignored and logged, and with no valid one the item is for nobody |
+| `steamid` | Only these players see, get, and use the item, admins included. Up to 16 SteamIDs separated by `;`, as `STEAM_0:1:123`, `[U:1:247]`, or SteamID64. A SteamID with a mistake is ignored and logged, and with no valid one, or with an empty value, the item is for nobody |
 | `rarity`, `sort_order`, `hidden` | Menu presentation |
 | `starts_at`, `ends_at` | Unix timestamps for limited-time items |
 | `requires_item`, `bundle_id` | Prerequisites and bundles |
@@ -154,7 +154,7 @@ Only `name`, `type`, `price`, and the payload of the type (`model`, `value`...) 
 }
 ```
 
-Quests also support `reward_item`, `repeatable`, `max_completions`, `requires_quest`, `starts_at`, and `ends_at`. Titles, categories, and descriptions can be translation phrase keys or raw text.
+Quests also support `reward_item`, `repeatable`, `max_completions`, `requires_quest`, `starts_at`, and `ends_at`. If the `steamid` of the reward item leaves the player out, the whole reward waits until it includes them, and the quest shows it as an item for another player. A waiting reward is given when the player joins or after `sm_reloadstore`, even if the quest has ended since. Titles, categories, and descriptions can be translation phrase keys or raw text.
 
 ## Commands
 
